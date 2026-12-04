@@ -448,14 +448,14 @@ class FormService:
             menu.name = form.menuName.strip()
             menu.route_name = route_name
             menu.route_path = obj.form_key
-            menu.component = "dynamic-form/render"
+            menu.component = "extensions/dynamic-form/render"
             menu.params = {"formKey": obj.form_key}
             menu.tree_path = tree_path
             menu.update_time = datetime.now()
         else:
             menu = SysMenu(
                 parent_id=parent.id, tree_path=tree_path, name=form.menuName.strip(), type="M",
-                route_name=route_name, route_path=obj.form_key, component="dynamic-form/render",
+                route_name=route_name, route_path=obj.form_key, component="extensions/dynamic-form/render",
                 params={"formKey": obj.form_key}, visible=1, sort=1, keep_alive=0,
                 create_time=datetime.now(),
             )
