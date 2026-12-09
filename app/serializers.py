@@ -28,3 +28,15 @@ class BigId(int):
                 _serialize, return_schema=core_schema.str_schema()
             ),
         )
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema, handler):
+        # plain validator 不携带 JSON 类型，显式声明入参与出参形态
+        if getattr(handler, "mode", "validation") == "serialization":
+            return {"type": "string"}
+        return {
+            "anyOf": [
+                {"type": "integer"},
+                {"type": "string", "pattern": r"^-?\d+$"},
+            ]
+        }
