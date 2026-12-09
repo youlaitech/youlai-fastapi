@@ -6,7 +6,7 @@
 
 # ── 安全 ──
 ROLE_PREFIX = "ROLE_"
-ROOT_ROLE_CODE = "ADMIN"
+ROOT_ROLE_CODE = "ROOT"
 TOKEN_HEADER = "Authorization"
 TOKEN_PREFIX = "Bearer "
 
