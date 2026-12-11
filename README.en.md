@@ -145,7 +145,7 @@
 
    createdb youlai_admin
 
-   psql -d youlai_admin -f sql/postgresql/youlai-admin.sql
+   psql -d youlai_admin -f sql/youlai-admin.sql
 
    ```
 
@@ -247,7 +247,7 @@ youlai-fastapi/
 
 ├── tests/                   # tests
 
-├── sql/postgresql/          # database init scripts
+├── sql/                     # database init scripts
 
 ├── docs/images/             # README image assets
 

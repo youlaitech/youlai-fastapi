@@ -93,7 +93,7 @@
 3. 创建并初始化数据库：
    ```bash
    createdb youlai_admin
-   psql -d youlai_admin -f sql/postgresql/youlai-admin.sql
+   psql -d youlai_admin -f sql/youlai-admin.sql
    ```
 
 4. 启动服务：
