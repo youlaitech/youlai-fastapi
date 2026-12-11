@@ -147,38 +147,32 @@ def query_type_value(name: str) -> int | None:
     }
     return values.get(name.strip().upper())
 
-# PostgreSQL → Python 类型 / SQLAlchemy 类型 / TypeScript 类型
+# MySQL → Python 类型 / SQLAlchemy 类型 / TypeScript 类型
 
 _PY_TYPE: dict[str, str] = {
-    "int2": "int", "smallint": "int",
-    "int4": "int", "integer": "int",
-    "int8": "int", "bigint": "int",
-    "float4": "float", "real": "float",
-    "float8": "float", "double precision": "float",
-    "numeric": "Decimal", "decimal": "Decimal",
-    "bool": "bool", "boolean": "bool",
-    "varchar": "str", "char": "str", "bpchar": "str",
-    "text": "str", "name": "str", "citext": "str",
-    "uuid": "str",
-    "json": "dict", "jsonb": "dict",
-    "timestamp": "datetime", "timestamptz": "datetime",
+    "tinyint": "int", "smallint": "int", "mediumint": "int",
+    "int": "int", "integer": "int", "bigint": "int", "year": "int",
+    "float": "float", "double": "float", "real": "float",
+    "decimal": "Decimal", "numeric": "Decimal",
+    "bit": "bool", "bool": "bool", "boolean": "bool",
+    "varchar": "str", "char": "str",
+    "text": "str", "tinytext": "str", "mediumtext": "str", "longtext": "str",
+    "json": "dict",
+    "datetime": "datetime", "timestamp": "datetime",
     "date": "date", "time": "time",
 }
 
 _SA_COLUMN: dict[str, str] = {
-    "int2": "SmallInteger", "smallint": "SmallInteger",
-    "int4": "Integer", "integer": "Integer",
-    "int8": "BigInteger", "bigint": "BigInteger",
-    "float4": "Float", "real": "Float",
-    "float8": "Float", "double precision": "Float",
+    "tinyint": "SmallInteger", "smallint": "SmallInteger", "mediumint": "Integer",
+    "int": "Integer", "integer": "Integer", "bigint": "BigInteger",
+    "float": "Float", "double": "Float", "real": "Float",
     "numeric": "Numeric(18,2)", "decimal": "Numeric(18,2)",
-    "bool": "Boolean", "boolean": "Boolean",
-    "varchar": "String(255)", "char": "String(1)", "bpchar": "String",
-    "text": "Text", "name": "String(64)", "citext": "String(255)",
-    "uuid": "Uuid",
-    "json": "JSON", "jsonb": "JSON",
-    "timestamp": "DateTime", "timestamptz": "DateTime",
-    "date": "Date", "time": "Time",
+    "bit": "Boolean", "bool": "Boolean", "boolean": "Boolean",
+    "varchar": "String(255)", "char": "String(1)",
+    "text": "Text", "tinytext": "Text", "mediumtext": "Text", "longtext": "Text",
+    "json": "JSON",
+    "timestamp": "DateTime", "datetime": "DateTime",
+    "date": "Date", "time": "Time", "year": "SmallInteger",
 }
 
 _TS_TYPE: dict[str, str] = {
@@ -198,12 +192,12 @@ _QUERY_TYPE = {"EQ": 1, "LIKE": 2, "IN": 3, "BETWEEN": 4, "GT": 5, "GE": 6, "LT"
 _QUERY_TYPE_REV = {v: k for k, v in _QUERY_TYPE.items()}
 
 
-def pg_to_python(udt: str) -> str:
-    return _PY_TYPE.get(udt, "str")
+def db_to_python(udt: str) -> str:
+    return _PY_TYPE.get(udt.lower(), "str")
 
 
-def pg_to_sa(udt: str) -> str:
-    return _SA_COLUMN.get(udt, "String(255)")
+def db_to_sa(udt: str) -> str:
+    return _SA_COLUMN.get(udt.lower(), "String(255)")
 
 
 def py_to_ts(py_type: str) -> str:
@@ -285,24 +279,24 @@ class CodegenService:
     # 表列表
 
     async def get_table_page(self, query: TableQuery) -> dict:
-        where = ["t.table_schema = current_schema()", "t.table_type = 'BASE TABLE'",
-                 "t.table_name NOT IN ('gen_table', 'gen_table_column', 'flyway_schema_history')"]
+        where = ["t.TABLE_SCHEMA = DATABASE()", "t.TABLE_TYPE = 'BASE TABLE'",
+                 "t.TABLE_NAME NOT IN ('gen_table', 'gen_table_column', 'flyway_schema_history')"]
         params: dict = {"limit": query.page_size, "offset": (query.page_num - 1) * query.page_size}
 
         if query.keywords:
-            where.append("t.table_name ILIKE :kw")
+            where.append("t.TABLE_NAME LIKE :kw")
             params["kw"] = f"%{query.keywords}%"
 
         w = " AND ".join(where)
 
-        total_sql = f"SELECT COUNT(*) FROM information_schema.tables t WHERE {w}"
+        total_sql = f"SELECT COUNT(*) FROM information_schema.TABLES t WHERE {w}"
         total = (await self.db.execute(text(total_sql), params)).scalar() or 0
 
         list_sql = f"""
-            SELECT t.table_name,
-                   obj_description(('"' || t.table_name || '"')::regclass) AS table_comment
-            FROM information_schema.tables t WHERE {w}
-            ORDER BY t.table_name LIMIT :limit OFFSET :offset
+            SELECT t.TABLE_NAME AS table_name,
+                   t.TABLE_COMMENT AS table_comment
+            FROM information_schema.TABLES t WHERE {w}
+            ORDER BY t.TABLE_NAME LIMIT :limit OFFSET :offset
         """
         rows = await self.db.execute(text(list_sql), params)
         records = [
@@ -320,32 +314,21 @@ class CodegenService:
 
     async def _get_columns(self, table_name: str) -> list[dict]:
         sql = """
-            SELECT c.column_name, c.udt_name, c.data_type, c.is_nullable,
-                   pg_catalog.col_description(
-                       ('"' || c.table_schema || '"."' || c.table_name || '"')::regclass::oid,
-                       c.ordinal_position
-                   ) AS column_comment,
-                   CASE WHEN pk.column_name IS NOT NULL THEN 'PRI' ELSE '' END AS column_key
-            FROM information_schema.columns c
-            LEFT JOIN (
-                SELECT kcu.column_name
-                FROM information_schema.table_constraints tc
-                JOIN information_schema.key_column_usage kcu
-                  ON tc.constraint_name = kcu.constraint_name
-                 AND tc.table_schema = kcu.table_schema
-                 AND tc.table_name = kcu.table_name
-                WHERE tc.constraint_type = 'PRIMARY KEY'
-                  AND tc.table_name = :tn AND tc.table_schema = current_schema()
-            ) pk ON c.column_name = pk.column_name
-            WHERE c.table_name = :tn AND c.table_schema = current_schema()
-            ORDER BY c.ordinal_position
+            SELECT c.COLUMN_NAME AS column_name,
+                   c.DATA_TYPE AS data_type,
+                   c.IS_NULLABLE AS is_nullable,
+                   c.COLUMN_COMMENT AS column_comment,
+                   CASE WHEN c.COLUMN_KEY = 'PRI' THEN 'PRI' ELSE '' END AS column_key
+            FROM information_schema.COLUMNS c
+            WHERE c.TABLE_NAME = :tn AND c.TABLE_SCHEMA = DATABASE()
+            ORDER BY c.ORDINAL_POSITION
         """
         rows = await self.db.execute(text(sql), {"tn": table_name})
         cols = []
         for r in rows:
             cols.append({
                 "name": r.column_name,
-                "udt": r.udt_name,
+                "udt": r.data_type,
                 "data_type": r.data_type,
                 "is_nullable": (r.is_nullable or "").upper() == "YES",
                 "comment": r.column_comment or "",
@@ -358,9 +341,9 @@ class CodegenService:
     # 模板上下文构造
 
     def _build_field_meta(self, col: dict, saved_col: GenTableColumn | None = None) -> dict:
-        py_type = pg_to_python(col["udt"])
+        py_type = db_to_python(col["udt"])
         ts_type = py_to_ts(py_type)
-        sa = pg_to_sa(col["udt"])
+        sa = db_to_sa(col["udt"])
 
         is_non_sys = col["name"] not in _MIXIN_COLUMNS
         field_name = (saved_col.field_name if saved_col and saved_col.field_name

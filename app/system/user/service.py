@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import func, select, text
+from sqlalchemy import bindparam, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from loguru import logger
 
@@ -165,7 +165,7 @@ class UserService:
         if not ids:
             raise BusinessException(code=ResultCode.PARAM_VALID_FAIL, msg="请选择要删除的用户")
         result = await self.db.execute(
-            text("UPDATE sys_user SET is_deleted = 1 WHERE id = ANY(:ids)"),
+            text("UPDATE sys_user SET is_deleted = 1 WHERE id IN :ids").bindparams(bindparam("ids", expanding=True)),
             {"ids": ids},
         )
         logger.info(f"Users deleted: {ids}")
@@ -398,8 +398,8 @@ class UserService:
             text("""
                 SELECT ur.user_id, r.id, r.name FROM sys_role r
                 INNER JOIN sys_user_role ur ON r.id = ur.role_id
-                WHERE ur.user_id = ANY(:user_ids) AND r.is_deleted = 0
-            """),
+                WHERE ur.user_id IN :user_ids AND r.is_deleted = 0
+            """).bindparams(bindparam("user_ids", expanding=True)),
             {"user_ids": user_ids},
         )
         role_map: dict[int, list[tuple[int, str]]] = {uid: [] for uid in user_ids}

@@ -2,7 +2,7 @@
 
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -57,10 +57,10 @@ class PermissionChecker:
                 SELECT 1 FROM sys_role_menu rm
                 INNER JOIN sys_menu m ON rm.menu_id = m.id
                 INNER JOIN sys_role r ON rm.role_id = r.id
-                WHERE r.code = ANY(:role_codes) AND m.perm = :perm
+                WHERE r.code IN :role_codes AND m.perm = :perm
                   AND r.is_deleted = 0 AND r.status = 1
                 LIMIT 1
-            """),
+            """).bindparams(bindparam("role_codes", expanding=True)),
             {"role_codes": list(role_codes), "perm": self.required_perm},
         )
         if result.scalar() is None:

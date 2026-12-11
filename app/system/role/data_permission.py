@@ -74,7 +74,7 @@ def _build_role_expression(
             or_(
                 SysDept.id == dept_id,
                 text(
-                    "(',' || COALESCE(tree_path, '') || ',') LIKE :dp_pattern"
+                    "CONCAT(',', COALESCE(tree_path, ''), ',') LIKE :dp_pattern"
                 ).bindparams(dp_pattern=f"%,{dept_id},%"),
             )
         )

@@ -3,7 +3,7 @@ import json
 import logging
 from datetime import datetime
 
-from sqlalchemy import func, select, text
+from sqlalchemy import bindparam, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import chat, load_prompt
@@ -478,7 +478,7 @@ class FormService:
                 menu_ids.add(int(part))
 
         rows = await self.db.execute(
-            text("SELECT role_id, menu_id FROM sys_role_menu WHERE menu_id = ANY(:ids)"),
+            text("SELECT role_id, menu_id FROM sys_role_menu WHERE menu_id IN :ids").bindparams(bindparam("ids", expanding=True)),
             {"ids": list(menu_ids)},
         )
         existing = {(r.role_id, r.menu_id) for r in rows}

@@ -8,7 +8,7 @@
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![MySQL](https://img.shields.io/badge/MySQL-8.0-00758F?logo=mysql&logoColor=white)](https://www.mysql.com/)
 [![Redis](https://img.shields.io/badge/Redis-7.x-DC382D?logo=redis&logoColor=white)](https://redis.io/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue?logo=apache)](LICENSE)
 [![Gitee Star](https://gitee.com/youlaiorg/youlai-fastapi/badge/star.svg)](https://gitee.com/youlaiorg/youlai-fastapi/stargazers)
@@ -31,7 +31,7 @@
 
 
 
-**youlai-fastapi** is an enterprise-grade permission management backend built on Python (FastAPI + SQLAlchemy + PostgreSQL), with the frontend [vue3-element-admin](https://gitee.com/youlaiorg/vue3-element-admin) and the mobile app [youlai-app](https://gitee.com/youlaiorg/youlai-app). It is one of the official **7 language implementations** (Java / Node.js / Go / Python / PHP / C# / Rust), sharing the same **RESTful API specification** and **database schema**, so the frontend can switch seamlessly. It is ideal for teams on the Python stack who want to learn or build on an enterprise admin system.
+**youlai-fastapi** is an enterprise-grade permission management backend built on Python (FastAPI + SQLAlchemy + MySQL), with the frontend [vue3-element-admin](https://gitee.com/youlaiorg/vue3-element-admin) and the mobile app [youlai-app](https://gitee.com/youlaiorg/youlai-app). It is one of the official **7 language implementations** (Java / Node.js / Go / Python / PHP / C# / Rust), sharing the same **RESTful API specification** and **database schema**, so the frontend can switch seamlessly. It is ideal for teams on the Python stack who want to learn or build on an enterprise admin system.
 
 
 
@@ -117,7 +117,7 @@
 
 
 
-**Requirements**: Python 3.11+ · PostgreSQL 16+ · Redis 7.x
+**Requirements**: Python 3.11+ · MySQL 8.0+ · Redis 7.x
 
 
 
@@ -133,7 +133,7 @@
 
    # source .venv/bin/activate  # Linux/Mac
 
-   pip install fastapi[standard] uvicorn[standard] sqlalchemy[asyncio] asyncpg pydantic[email] pydantic-settings pyjwt[crypto] bcrypt python-multipart redis[hiredis] orjson loguru fastapi-pagination pillow openpyxl boto3 slowapi
+   pip install fastapi[standard] uvicorn[standard] sqlalchemy[asyncio] asyncmy pymysql pydantic[email] pydantic-settings pyjwt[crypto] bcrypt python-multipart redis[hiredis] orjson loguru fastapi-pagination pillow openpyxl boto3 slowapi
 
    ```
 
@@ -143,9 +143,7 @@
 
    ```bash
 
-   createdb youlai_admin
-
-   psql -d youlai_admin -f sql/youlai-admin.sql
+   mysql -u root -p < sql/youlai-admin.sql
 
    ```
 
@@ -157,7 +155,7 @@ Default credentials: `admin` / `123456`
 
 
 
-**Docker**: `docker compose up -d`
+**Docker**: `docker compose up -d` starts local middleware only; run the app locally.
 
 
 
@@ -173,11 +171,11 @@ Default credentials: `admin` / `123456`
 
 | Uvicorn | 0.30+ | ASGI server |
 
-| SQLAlchemy | 2.0 async | ORM (asyncpg driver) |
+| SQLAlchemy | 2.0 async | ORM (asyncmy driver) |
 
 | Pydantic | v2 | Data validation |
 
-| PostgreSQL | 16+ | Primary database |
+| MySQL | 8.0+ | Primary database |
 
 | Redis | 7.x | Cache / Session |
 

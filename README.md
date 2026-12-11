@@ -8,7 +8,7 @@
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![MySQL](https://img.shields.io/badge/MySQL-8.0-00758F?logo=mysql&logoColor=white)](https://www.mysql.com/)
 [![Redis](https://img.shields.io/badge/Redis-7.x-DC382D?logo=redis&logoColor=white)](https://redis.io/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue?logo=apache)](LICENSE)
 [![Gitee Star](https://gitee.com/youlaiorg/youlai-fastapi/badge/star.svg)](https://gitee.com/youlaiorg/youlai-fastapi/stargazers)
@@ -29,7 +29,7 @@
 
 ## 项目简介
 
-**youlai-fastapi** 是一套基于 Python（FastAPI + SQLAlchemy 2.0 + PostgreSQL）的企业级权限管理系统后端，配套前端 [vue3-element-admin](https://gitee.com/youlaiorg/vue3-element-admin) 和移动端 [youlai-app](https://gitee.com/youlaiorg/youlai-app)，并提供 **7 种语言实现**（Java / Node.js / Go / Python / PHP / C# / Rust），共享同一套 API 规范与数据库结构。适用于 Python 技术栈团队的企业中后台学习与二次开发。完整接口文档见[在线接口文档](https://api.youlai.tech/doc.html)。
+**youlai-fastapi** 是一套基于 Python（FastAPI + SQLAlchemy 2.0 + MySQL 8）的企业级权限管理系统后端，配套前端 [vue3-element-admin](https://gitee.com/youlaiorg/vue3-element-admin) 和移动端 [youlai-app](https://gitee.com/youlaiorg/youlai-app)，并提供 **7 种语言实现**（Java / Node.js / Go / Python / PHP / C# / Rust），共享同一套 API 规范与数据库结构。适用于 Python 技术栈团队的企业中后台学习与二次开发。完整接口文档见[在线接口文档](https://api.youlai.tech/doc.html)。
 
 ## 核心特性
 
@@ -72,7 +72,7 @@
 
 ## 快速开始
 
-**环境要求**：Python 3.11+ · PostgreSQL 16+ · Redis 7.x
+**环境要求**：Python 3.11+ · MySQL 8.0+ · Redis 7.x
 
 1. 克隆项目：
    ```bash
@@ -92,8 +92,7 @@
 
 3. 创建并初始化数据库：
    ```bash
-   createdb youlai_admin
-   psql -d youlai_admin -f sql/youlai-admin.sql
+   mysql -u root -p < sql/youlai-admin.sql
    ```
 
 4. 启动服务：
@@ -125,7 +124,7 @@ youlai-fastapi/
 │   └── tool/        # 工具（文件上传 / 代码生成 等）
 ├── alembic/         # 数据库迁移
 ├── tests/           # 测试
-├── sql/             # 数据库初始化脚本（PostgreSQL）
+├── sql/             # 数据库初始化脚本（MySQL 8）
 └── pyproject.toml   # 依赖管理
 ```
 

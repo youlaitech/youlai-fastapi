@@ -1,43 +1,60 @@
-services:
-  api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    ports: ["8000:8000"]
-    depends_on: [postgres, redis, rustfs]
-    environment:
-      DATABASE_URL: postgresql+asyncpg://postgres@postgres:5432/youlai_admin
-      REDIS_URL: redis://redis:6379/0
-      JWT_SECRET_KEY: SecretKey012345678901234567890123456789
-      S3_ENDPOINT: rustfs:9000
-      S3_ACCESS_KEY: rustfs-admin
-      S3_SECRET_KEY: rustfs-admin
-      S3_BUCKET: public
-      S3_SECURE: "false"
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+# 本地中间件编排：MySQL、Redis、RustFS
+#
+# 启动：docker compose up -d
+# 停止：docker compose down（加 -v 同时删除数据卷）
+#
+# - MySQL 首次启动执行 sql/youlai-admin.sql，数据卷已存在时跳过，改脚本后重跑需 down -v
+# - 端口只绑本机回环，应用连 localhost:3306 / 6379 / 9000
+# - 数据持久化用命名卷，不写入项目目录
 
-  postgres:
-    image: postgres:19-alpine
-    # 使用 PostgreSQL 官方镜像默认值：用户名 postgres，密码为空
+name: youlai-fastapi-mysql
+
+services:
+  mysql:
+    image: mysql:8.0.29
+    container_name: mysql
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
     environment:
-      POSTGRES_DB: youlai_admin
-    ports: ["5432:5432"]
-    volumes: ["pgdata:/var/lib/postgresql/data"]
+      - TZ=Asia/Shanghai
+      - LANG=en_US.UTF-8
+      - MYSQL_ROOT_PASSWORD=123456
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/youlai-admin.sql:/docker-entrypoint-initdb.d/youlai-admin.sql:ro
+    ports:
+      - 127.0.0.1:3306:3306
 
   redis:
-    image: redis:7-alpine
-    ports: ["6379:6379"]
+    image: redis:7.2.3
+    container_name: redis
+    restart: unless-stopped
+    command: redis-server --requirepass 123456 --appendonly no --protected-mode no
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      - redis-data:/data
+    ports:
+      - 127.0.0.1:6379:6379
 
   # RustFS：S3 协议兼容的对象存储服务
   rustfs:
     image: rustfs/rustfs:latest
-    ports: ["9000:9000", "9001:9001"]
+    container_name: rustfs
+    restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      RUSTFS_ACCESS_KEY: rustfs-admin
-      RUSTFS_SECRET_KEY: rustfs-admin
-    volumes: ["rustfs_data:/data"]
+      - TZ=Asia/Shanghai
+      - LANG=en_US.UTF-8
+      - RUSTFS_ACCESS_KEY=rustfs-admin
+      - RUSTFS_SECRET_KEY=rustfs-admin
+    volumes:
+      - rustfs-data:/data
+    ports:
+      - 127.0.0.1:9000:9000
+      - 127.0.0.1:9001:9001
 
 volumes:
-  pgdata:
-  rustfs_data:
+  mysql-data:
+  redis-data:
+  rustfs-data:

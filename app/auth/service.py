@@ -2,7 +2,7 @@
 
 import secrets
 
-from sqlalchemy import select, text
+from sqlalchemy import bindparam, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from loguru import logger
 
@@ -114,9 +114,9 @@ class AuthService:
                     SELECT DISTINCT m.perm FROM sys_menu m
                     INNER JOIN sys_role_menu rm ON m.id = rm.menu_id
                     INNER JOIN sys_role r ON rm.role_id = r.id
-                    WHERE r.code = ANY(:roles) AND m.perm IS NOT NULL
+                    WHERE r.code IN :roles AND m.perm IS NOT NULL
                     AND m.perm != ''
-                """),
+                """).bindparams(bindparam("roles", expanding=True)),
                 {"roles": roles},
             )
             perms = [row.perm for row in perm_result if row.perm]

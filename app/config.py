@@ -14,10 +14,10 @@ class Settings(BaseSettings):
     )
 
     # 数据库
-    DATABASE_URL: str = "postgresql+asyncpg://youlai:Youlai%402026@www.youlai.tech:15432/youlai_admin"
+    DATABASE_URL: str = "mysql+asyncmy://root:123456@localhost:3306/youlai_admin?charset=utf8mb4"
 
     # Redis
-    REDIS_URL: str = "redis://:123456@www.youlai.tech:6379/0"
+    REDIS_URL: str = "redis://:123456@localhost:6379/0"
 
     # 认证
     SESSION_TYPE: str = "jwt"

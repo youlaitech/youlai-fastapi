@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import func, select, text
+from sqlalchemy import bindparam, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from loguru import logger
 
@@ -159,7 +159,7 @@ class RoleService:
             raise BusinessException(code=ResultCode.PARAM_VALID_FAIL, msg="请选择要删除的角色")
 
         assigned = await self.db.execute(
-            text("SELECT DISTINCT role_id FROM sys_user_role WHERE role_id = ANY(:ids)"),
+            text("SELECT DISTINCT role_id FROM sys_user_role WHERE role_id IN :ids").bindparams(bindparam("ids", expanding=True)),
             {"ids": id_list},
         )
         assigned_ids = {row.role_id for row in assigned}
@@ -171,7 +171,7 @@ class RoleService:
                 msg=f"角色【{', '.join(names)}】已分配用户，请先解除关联后删除",
             )
 
-        await self.db.execute(text("UPDATE sys_role SET is_deleted = 1 WHERE id = ANY(:ids)"), {"ids": id_list})
+        await self.db.execute(text("UPDATE sys_role SET is_deleted = 1 WHERE id IN :ids").bindparams(bindparam("ids", expanding=True)), {"ids": id_list})
         logger.info(f"Roles deleted: {id_list}")
         return len(id_list)
 
