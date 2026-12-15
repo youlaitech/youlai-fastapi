@@ -1,4 +1,4 @@
-"""角色域 ORM 模型。"""
+"""角色域 ORM 模型"""
 
 from sqlalchemy import BigInteger, ForeignKey, Integer, SmallInteger, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -13,7 +13,9 @@ class SysRole(Base, BaseIdMixin, TimestampMixin, SoftDeleteMixin):
     code: Mapped[str] = mapped_column(String(32), unique=True, comment="角色编码")
     sort: Mapped[int | None] = mapped_column(Integer, comment="显示顺序")
     status: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1", comment="角色状态 1-正常 0-停用")
-    data_scope: Mapped[int | None] = mapped_column(SmallInteger, comment="数据权限 1-所有 2-部门及子部门 3-本部门 4-本人 5-自定义部门")
+    data_scope: Mapped[int | None] = mapped_column(
+        SmallInteger, comment="数据权限 1-所有 2-部门及子部门 3-本部门 4-本人 5-自定义部门"
+    )
     create_by: Mapped[int | None] = mapped_column(BigInteger, comment="创建人ID")
     update_by: Mapped[int | None] = mapped_column(BigInteger, comment="更新人ID")
 

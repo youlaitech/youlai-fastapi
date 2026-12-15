@@ -1,16 +1,16 @@
-"""菜单管理路由。"""
+"""菜单管理路由"""
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.schemas import SysUserDetails
 from app.database import get_db
 from app.dependencies import get_current_user, require_perm
-from app.auth.schemas import SysUserDetails
 from app.response import Result
-from app.system.menu.schemas import MenuAiFillForm, MenuCreate, MenuUpdate, MenuVisibleForm
-from app.system.menu.service import MenuService
-from app.system.log.operation_log import operation_log
 from app.system.log.constants import ActionTypeEnum, LogModuleEnum
+from app.system.log.operation_log import operation_log
+from app.system.menu.schemas import MenuAiFillForm, MenuCreate, MenuUpdate
+from app.system.menu.service import MenuService
 
 router = APIRouter(prefix="/api/v1/menus", tags=["菜单管理"])
 
@@ -18,6 +18,7 @@ router = APIRouter(prefix="/api/v1/menus", tags=["菜单管理"])
 @router.get("", summary="菜单树", dependencies=[Depends(require_perm("sys:menu:list"))])
 async def get_menu_tree(
     keywords: str | None = None,
+    status: int | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     tree = await MenuService(db).get_tree(keywords)

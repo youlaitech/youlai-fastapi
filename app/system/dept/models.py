@@ -1,4 +1,4 @@
-"""部门域 ORM 模型。"""
+"""部门域 ORM 模型"""
 
 from sqlalchemy import BigInteger, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column

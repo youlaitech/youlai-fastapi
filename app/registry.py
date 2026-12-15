@@ -1,7 +1,7 @@
-"""注册全部域模型到 Base.metadata — 供 alembic autogenerate 与跨域 relationship 解析。
+"""注册全部域模型到 Base.metadata — 供 alembic autogenerate 与跨域 relationship 解析
 
 各域模型按业务域拆分在 app/system/<domain>/models.py；集中导入使
-Base.metadata 收集所有表。`import app.registry` 即触发全部注册。
+Base.metadata 收集所有表，`import app.registry` 即触发全部注册
 """
 
 from app.system.config import models as _config_models  # noqa: F401

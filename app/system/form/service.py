@@ -1,4 +1,5 @@
-"""动态表单业务：规则校验、发布快照、渲染缓存、访问菜单生成、AI 生成。"""
+"""动态表单业务：规则校验、发布快照、渲染缓存、访问菜单生成、AI 生成"""
+
 import json
 import logging
 from datetime import datetime
@@ -12,8 +13,15 @@ from app.redis import get_redis
 from app.response import ResultCode
 from app.system.form.models import FormData, FormDefinition, FormSnapshot
 from app.system.form.schemas import (
-    FormDataDetailVO, FormDataPageVO, FormDefinitionCreate, FormDefinitionForm,
-    FormDefinitionPageVO, FormDefinitionUpdate, FormMenuSave, FormMenuVO, FormRenderVO,
+    FormDataDetailVO,
+    FormDataPageVO,
+    FormDefinitionCreate,
+    FormDefinitionForm,
+    FormDefinitionPageVO,
+    FormDefinitionUpdate,
+    FormMenuSave,
+    FormMenuVO,
+    FormRenderVO,
 )
 from app.system.menu.models import SysMenu
 from app.system.menu.service import menu_tree_path_of
@@ -31,12 +39,12 @@ SYSTEM_PROMPT_PATH = "form/system.md"
 
 
 class FormService:
-    """动态表单服务。"""
+    """动态表单服务"""
 
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    # ── 规则校验 ──────────────────────────────────────────────
+    # 规则校验
 
     @staticmethod
     def _check_nodes(nodes: list) -> None:
@@ -53,7 +61,7 @@ class FormService:
 
     @staticmethod
     def validate_rule(form_json) -> list:
-        """校验表单规则结构，返回规则数组。"""
+        """校验表单规则结构，返回规则数组"""
         rules = json.loads(form_json) if isinstance(form_json, str) else form_json
         if not isinstance(rules, list) or not rules:
             raise BusinessException(code=ResultCode.OPERATE_DENIED, msg="表单规则格式非法：应为非空数组")
@@ -92,8 +100,8 @@ class FormService:
         validates = rule.get("validate") or []
         title = rule.get("title") or field
         value = data.get(field)
-        empty = value is None or (isinstance(value, str) and not value.strip()) or (
-            isinstance(value, list) and not value
+        empty = (
+            value is None or (isinstance(value, str) and not value.strip()) or (isinstance(value, list) and not value)
         )
         for item in validates:
             if not isinstance(item, dict):
@@ -105,7 +113,7 @@ class FormService:
 
     @classmethod
     def validate_and_filter(cls, form_json, data) -> dict:
-        """按规则白名单过滤提交数据并逐字段校验必填与类型。"""
+        """按规则白名单过滤提交数据并逐字段校验必填与类型"""
         rules = form_json if isinstance(form_json, list) else json.loads(form_json or "[]")
         if not isinstance(rules, list):
             raise BusinessException(code=ResultCode.OPERATE_DENIED, msg="表单规则格式非法")
@@ -117,13 +125,11 @@ class FormService:
             raise BusinessException(code=ResultCode.OPERATE_DENIED, msg="；".join(errors))
         return filtered
 
-    # ── 表单定义 ──────────────────────────────────────────────
+    # 表单定义
 
     async def _find(self, form_id: int) -> FormDefinition:
         rows = await self.db.execute(
-            select(FormDefinition).where(
-                FormDefinition.id == form_id, FormDefinition.is_deleted == 0
-            )
+            select(FormDefinition).where(FormDefinition.id == form_id, FormDefinition.is_deleted == 0)
         )
         obj = rows.scalars().first()
         if obj is None:
@@ -132,31 +138,32 @@ class FormService:
 
     async def _find_by_key(self, form_key: str) -> FormDefinition:
         rows = await self.db.execute(
-            select(FormDefinition).where(
-                FormDefinition.form_key == form_key, FormDefinition.is_deleted == 0
-            )
+            select(FormDefinition).where(FormDefinition.form_key == form_key, FormDefinition.is_deleted == 0)
         )
         obj = rows.scalars().first()
         if obj is None:
             raise BusinessException(code=ResultCode.DATA_NOT_FOUND, msg="表单不存在")
         return obj
 
-    async def get_page(self, page_num: int, page_size: int, keywords: str | None = None,
-                       status: int | None = None, category: str | None = None) -> dict:
+    async def get_page(
+        self,
+        page_num: int,
+        page_size: int,
+        keywords: str | None = None,
+        status: int | None = None,
+        category: str | None = None,
+    ) -> dict:
         conditions = [FormDefinition.is_deleted == 0]
         if keywords:
             conditions.append(
-                FormDefinition.form_name.ilike(f"%{keywords}%")
-                | FormDefinition.form_key.ilike(f"%{keywords}%")
+                FormDefinition.form_name.ilike(f"%{keywords}%") | FormDefinition.form_key.ilike(f"%{keywords}%")
             )
         if status is not None:
             conditions.append(FormDefinition.status == status)
         if category:
             conditions.append(FormDefinition.category == category)
 
-        total = await self.db.scalar(
-            select(func.count()).select_from(FormDefinition).where(*conditions)
-        )
+        total = await self.db.scalar(select(func.count()).select_from(FormDefinition).where(*conditions))
         rows = await self.db.execute(
             select(FormDefinition)
             .where(*conditions)
@@ -166,33 +173,38 @@ class FormService:
         )
         items = []
         for obj in rows.scalars().all():
-            items.append(FormDefinitionPageVO(
-                id=obj.id,
-                formKey=obj.form_key,
-                formName=obj.form_name,
-                description=obj.description,
-                status=obj.status,
-                isPublic=obj.is_public,
-                category=obj.category or "normal",
-                version=obj.version,
-                createTime=obj.create_time.strftime("%Y-%m-%d %H:%M:%S") if obj.create_time else None,
-            ).model_dump())
+            items.append(
+                FormDefinitionPageVO(
+                    id=obj.id,
+                    formKey=obj.form_key,
+                    formName=obj.form_name,
+                    description=obj.description,
+                    status=obj.status,
+                    isPublic=obj.is_public,
+                    category=obj.category or "normal",
+                    version=obj.version,
+                    createTime=obj.create_time.strftime("%Y-%m-%d %H:%M:%S") if obj.create_time else None,
+                ).model_dump()
+            )
         return {"list": items, "total": total or 0}
 
     async def get_form(self, form_id: int) -> FormDefinitionForm:
         obj = await self._find(form_id)
         return FormDefinitionForm(
-            id=obj.id, formKey=obj.form_key, formName=obj.form_name, description=obj.description,
-            formJson=obj.form_json, optionsJson=obj.options_json,
-            isPublic=obj.is_public, category=obj.category or "normal",
+            id=obj.id,
+            formKey=obj.form_key,
+            formName=obj.form_name,
+            description=obj.description,
+            formJson=obj.form_json,
+            optionsJson=obj.options_json,
+            isPublic=obj.is_public,
+            category=obj.category or "normal",
         )
 
     async def create(self, form: FormDefinitionCreate, user_id: int | None) -> int:
         form_key = form.formKey.strip()
         exists = await self.db.execute(
-            select(FormDefinition.id).where(
-                FormDefinition.form_key == form_key, FormDefinition.is_deleted == 0
-            )
+            select(FormDefinition.id).where(FormDefinition.form_key == form_key, FormDefinition.is_deleted == 0)
         )
         if exists.first() is not None:
             raise BusinessException(code=ResultCode.DUPLICATE_KEY, msg="表单标识已存在")
@@ -245,9 +257,7 @@ class FormService:
             raise BusinessException(code=ResultCode.OPERATE_DENIED, msg="删除的表单数据为空")
 
         rows = await self.db.execute(
-            select(FormDefinition).where(
-                FormDefinition.id.in_(id_list), FormDefinition.is_deleted == 0
-            )
+            select(FormDefinition).where(FormDefinition.id.in_(id_list), FormDefinition.is_deleted == 0)
         )
         forms = rows.scalars().all()
         for form in forms:
@@ -262,9 +272,7 @@ class FormService:
 
     async def _soft_delete(self, model, id_list: list[int], column=None) -> None:
         target = column if column is not None else model.id
-        rows = await self.db.execute(
-            select(model).where(target.in_(id_list), model.is_deleted == 0)
-        )
+        rows = await self.db.execute(select(model).where(target.in_(id_list), model.is_deleted == 0))
         for obj in rows.scalars().all():
             obj.is_deleted = 1
         await self.db.flush()
@@ -277,10 +285,14 @@ class FormService:
         await self.db.flush()
 
         # 固化版本快照：数据回显按提交时版本加载，防止规则变更导致历史数据漂移
-        self.db.add(FormSnapshot(
-            form_id=obj.id, version=obj.version,
-            form_json=obj.form_json, options_json=obj.options_json,
-        ))
+        self.db.add(
+            FormSnapshot(
+                form_id=obj.id,
+                version=obj.version,
+                form_json=obj.form_json,
+                options_json=obj.options_json,
+            )
+        )
         await self.db.flush()
         await self._evict_render_cache(obj.form_key)
 
@@ -290,7 +302,7 @@ class FormService:
         obj.update_time = datetime.now()
         await self.db.flush()
 
-    # ── 渲染 ──────────────────────────────────────────────────
+    # 渲染
 
     @staticmethod
     def _render_cache_key(form_key: str) -> str:
@@ -306,12 +318,15 @@ class FormService:
     @staticmethod
     def _render_payload(obj: FormDefinition) -> dict:
         return FormRenderVO(
-            formKey=obj.form_key, formName=obj.form_name, version=obj.version,
-            formJson=obj.form_json, optionsJson=obj.options_json,
+            formKey=obj.form_key,
+            formName=obj.form_name,
+            version=obj.version,
+            formJson=obj.form_json,
+            optionsJson=obj.options_json,
         ).model_dump()
 
     async def render(self, form_key: str) -> dict:
-        """已发布表单渲染规则（Redis 缓存兜底 30 分钟）。"""
+        """已发布表单渲染规则（Redis 缓存兜底 30 分钟）"""
         key = self._render_cache_key(form_key)
         try:
             redis = await get_redis()
@@ -342,7 +357,7 @@ class FormService:
         return data
 
     async def public_render(self, form_key: str) -> dict:
-        """公开表单渲染规则：直查库不走缓存，避免命中缓存绕过 is_public 校验。"""
+        """公开表单渲染规则：直查库不走缓存，避免命中缓存绕过 is_public 校验"""
         rows = await self.db.execute(
             select(FormDefinition).where(
                 FormDefinition.form_key == form_key,
@@ -358,18 +373,17 @@ class FormService:
 
     async def get_workflow_options(self) -> list[dict]:
         rows = await self.db.execute(
-            select(FormDefinition).where(
+            select(FormDefinition)
+            .where(
                 FormDefinition.category == "workflow",
                 FormDefinition.status == STATUS_PUBLISHED,
                 FormDefinition.is_deleted == 0,
-            ).order_by(FormDefinition.id.asc())
+            )
+            .order_by(FormDefinition.id.asc())
         )
-        return [
-            {"value": obj.form_key, "label": obj.form_name}
-            for obj in rows.scalars().all()
-        ]
+        return [{"value": obj.form_key, "label": obj.form_name} for obj in rows.scalars().all()]
 
-    # ── 访问菜单 ──────────────────────────────────────────────
+    # 访问菜单
 
     @staticmethod
     def _to_upper_camel(value: str) -> str:
@@ -389,23 +403,21 @@ class FormService:
             text("SELECT role_id FROM sys_role_menu WHERE menu_id = :mid"), {"mid": menu.id}
         )
         return FormMenuVO(
-            menuId=menu.id, menuName=menu.name, parentId=menu.parent_id,
+            menuId=menu.id,
+            menuName=menu.name,
+            parentId=menu.parent_id,
             roleIds=[r.role_id for r in role_rows],
         )
 
     async def _ensure_default_catalog(self) -> SysMenu:
-        """确保默认挂载目录"表单中心"存在，不存在则创建。"""
-        rows = await self.db.execute(
-            select(SysMenu).where(SysMenu.name == DEFAULT_CATALOG_NAME, SysMenu.type == "C")
-        )
+        """确保默认挂载目录"表单中心"存在，不存在则创建"""
+        rows = await self.db.execute(select(SysMenu).where(SysMenu.name == DEFAULT_CATALOG_NAME, SysMenu.type == "C"))
         catalog = rows.scalars().first()
         if catalog:
             return catalog
 
         rows = await self.db.execute(
-            select(SysMenu).where(
-                SysMenu.parent_id == 0, SysMenu.name == FORM_ADMIN_CATALOG_NAME, SysMenu.type == "C"
-            )
+            select(SysMenu).where(SysMenu.parent_id == 0, SysMenu.name == FORM_ADMIN_CATALOG_NAME, SysMenu.type == "C")
         )
         admin_catalog = rows.scalars().first()
         if admin_catalog:
@@ -415,8 +427,15 @@ class FormService:
             parent_id, tree_path, route_path = 0, "0", "/form-center"
 
         catalog = SysMenu(
-            parent_id=parent_id, tree_path=tree_path, name=DEFAULT_CATALOG_NAME, type="C",
-            route_path=route_path, component="Layout", visible=1, sort=5, icon="el-icon-EditPen",
+            parent_id=parent_id,
+            tree_path=tree_path,
+            name=DEFAULT_CATALOG_NAME,
+            type="C",
+            route_path=route_path,
+            component="Layout",
+            visible=1,
+            sort=5,
+            icon="el-icon-EditPen",
             create_time=datetime.now(),
         )
         self.db.add(catalog)
@@ -454,9 +473,17 @@ class FormService:
             menu.update_time = datetime.now()
         else:
             menu = SysMenu(
-                parent_id=parent.id, tree_path=tree_path, name=form.menuName.strip(), type="M",
-                route_name=route_name, route_path=obj.form_key, component="extensions/dynamic-form/render",
-                params={"formKey": obj.form_key}, visible=1, sort=1, keep_alive=0,
+                parent_id=parent.id,
+                tree_path=tree_path,
+                name=form.menuName.strip(),
+                type="M",
+                route_name=route_name,
+                route_path=obj.form_key,
+                component="extensions/dynamic-form/render",
+                params={"formKey": obj.form_key},
+                visible=1,
+                sort=1,
+                keep_alive=0,
                 create_time=datetime.now(),
             )
             self.db.add(menu)
@@ -490,7 +517,7 @@ class FormService:
                         {"r": role_id, "m": grant_id},
                     )
 
-    # ── 表单数据 ──────────────────────────────────────────────
+    # 表单数据
 
     async def submit(self, form_key: str, data: dict, user_id: int | None) -> None:
         form = await self._find_by_key(form_key)
@@ -510,13 +537,18 @@ class FormService:
 
     async def _persist(self, form: FormDefinition, data: dict, user_id: int | None) -> None:
         filtered = self.validate_and_filter(form.form_json, data)
-        self.db.add(FormData(
-            form_id=form.id, form_version=form.version, data_json=filtered, create_by=user_id,
-        ))
+        self.db.add(
+            FormData(
+                form_id=form.id,
+                form_version=form.version,
+                data_json=filtered,
+                create_by=user_id,
+            )
+        )
         await self.db.flush()
 
     async def _check_public_limit(self, form_key: str, ip: str) -> bool:
-        """公开表单按 formKey + IP 限流（固定窗口计数，Redis 异常时放行）。"""
+        """公开表单按 formKey + IP 限流（固定窗口计数，Redis 异常时放行）"""
         key = f"form:public:submit:{form_key}:{ip}"
         try:
             redis = await get_redis()
@@ -533,8 +565,11 @@ class FormService:
         conditions = [FormData.form_id == form.id, FormData.is_deleted == 0]
         total = await self.db.scalar(select(func.count()).select_from(FormData).where(*conditions))
         rows = await self.db.execute(
-            select(FormData).where(*conditions).order_by(FormData.id.desc())
-            .offset((page_num - 1) * page_size).limit(page_size)
+            select(FormData)
+            .where(*conditions)
+            .order_by(FormData.id.desc())
+            .offset((page_num - 1) * page_size)
+            .limit(page_size)
         )
         records = rows.scalars().all()
 
@@ -544,15 +579,16 @@ class FormService:
         if user_ids:
             from app.system.user.models import SysUser
 
-            user_rows = await self.db.execute(
-                select(SysUser.id, SysUser.nickname).where(SysUser.id.in_(user_ids))
-            )
+            user_rows = await self.db.execute(select(SysUser.id, SysUser.nickname).where(SysUser.id.in_(user_ids)))
             nickname_map = {r.id: r.nickname for r in user_rows}
 
         items = [
             FormDataPageVO(
-                id=r.id, formVersion=r.form_version, dataJson=r.data_json,
-                createBy=r.create_by, createByName=nickname_map.get(r.create_by),
+                id=r.id,
+                formVersion=r.form_version,
+                dataJson=r.data_json,
+                createBy=r.create_by,
+                createByName=nickname_map.get(r.create_by),
                 createTime=r.create_time.strftime("%Y-%m-%d %H:%M:%S") if r.create_time else None,
             ).model_dump()
             for r in records
@@ -560,9 +596,7 @@ class FormService:
         return {"list": items, "total": total or 0}
 
     async def get_data_detail(self, data_id: int) -> FormDataDetailVO:
-        rows = await self.db.execute(
-            select(FormData).where(FormData.id == data_id, FormData.is_deleted == 0)
-        )
+        rows = await self.db.execute(select(FormData).where(FormData.id == data_id, FormData.is_deleted == 0))
         row = rows.scalars().first()
         if row is None:
             raise BusinessException(code=ResultCode.DATA_NOT_FOUND, msg="表单数据不存在")
@@ -584,10 +618,13 @@ class FormService:
             options_json = form.options_json if form else None
 
         return FormDataDetailVO(
-            id=row.id, formVersion=row.form_version, dataJson=row.data_json,
+            id=row.id,
+            formVersion=row.form_version,
+            dataJson=row.data_json,
             createBy=row.create_by,
             createTime=row.create_time.strftime("%Y-%m-%d %H:%M:%S") if row.create_time else None,
-            formJson=form_json, optionsJson=options_json,
+            formJson=form_json,
+            optionsJson=options_json,
         )
 
     async def delete_data(self, ids: str) -> None:
@@ -600,11 +637,9 @@ class FormService:
     def _parse_ids(ids: str) -> list[int]:
         return [int(part.strip()) for part in str(ids or "").split(",") if part.strip().isdigit()]
 
-    # ── AI ────────────────────────────────────────────────────
+    # AI
 
     async def ai_generate_rule(self, description: str) -> str:
-        """用 AI 把需求描述转成 form-create 规则，校验后返回 JSON 字符串。"""
-        content = await chat(
-            load_prompt(SYSTEM_PROMPT_PATH), f"需求描述：\n{description}", json_object=False
-        )
+        """用 AI 把需求描述转成 form-create 规则，校验后返回 JSON 字符串"""
+        content = await chat(load_prompt(SYSTEM_PROMPT_PATH), f"需求描述：\n{description}", json_object=False)
         return json.dumps(self.validate_rule(content), ensure_ascii=False)

@@ -1,4 +1,4 @@
-"""访问统计接口。"""
+"""访问统计接口"""
 
 from datetime import date, datetime, time, timedelta
 
@@ -47,7 +47,7 @@ class UserSummaryVO(BaseModel):
 
 
 def _parse_range(start_date: str, end_date: str) -> tuple[date, date]:
-    """解析闭区间日期并校验跨度。"""
+    """解析闭区间日期并校验跨度"""
     try:
         start = date.fromisoformat(start_date)
         end = date.fromisoformat(end_date)
@@ -72,7 +72,7 @@ class AnalyticsService:
         end: datetime | None = None,
         distinct_ip: bool = False,
     ) -> int:
-        """统计日志条数或去重 IP 数，时间区间左闭右开。"""
+        """统计日志条数或去重 IP 数，时间区间左闭右开"""
         column = func.count(func.distinct(SysLog.ip)) if distinct_ip else func.count()
         stmt = select(column)
         if start is not None:
@@ -83,7 +83,7 @@ class AnalyticsService:
         return result.scalar() or 0
 
     async def get_visit_summary(self) -> VisitSummaryVO:
-        """按自然日统计今日、昨日、累计 PV/UV 及增长率。"""
+        """按自然日统计今日、昨日、累计 PV/UV 及增长率"""
         today = date.today()
         today_start = datetime.combine(today, time.min)
         tomorrow_start = today_start + timedelta(days=1)
@@ -111,7 +111,7 @@ class AnalyticsService:
         )
 
     async def get_visit_trend(self, start_date: str, end_date: str) -> VisitTrendVO:
-        """按自然日返回闭区间内逐日 PV、UV。"""
+        """按自然日返回闭区间内逐日 PV、UV"""
         start, end = _parse_range(start_date, end_date)
         dates = [(start + timedelta(days=i)).isoformat() for i in range((end - start).days + 1)]
 

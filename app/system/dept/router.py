@@ -1,4 +1,4 @@
-"""部门管理路由。"""
+"""部门管理路由"""
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,15 +9,16 @@ from app.dependencies import get_current_user, require_perm
 from app.response import Result
 from app.system.dept.schemas import DeptCreate, DeptUpdate
 from app.system.dept.service import DeptService
-from app.system.log.operation_log import operation_log
 from app.system.log.constants import ActionTypeEnum, LogModuleEnum
+from app.system.log.operation_log import operation_log
 
 router = APIRouter(prefix="/api/v1/depts", tags=["部门管理"])
 
 
 @router.get("", summary="部门树", dependencies=[Depends(require_perm("sys:dept:list"))])
 async def get_dept_tree(
-    keywords: str | None = None, status: int | None = None,
+    keywords: str | None = None,
+    status: int | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     tree = await DeptService(db).get_tree(keywords, status)
@@ -28,12 +29,6 @@ async def get_dept_tree(
 async def get_dept_options(db: AsyncSession = Depends(get_db)):
     options = await DeptService(db).get_options()
     return Result(data=options)
-
-
-@router.get("/{dept_id}", summary="部门详情", dependencies=[Depends(require_perm("sys:dept:list"))])
-async def get_dept(dept_id: int, db: AsyncSession = Depends(get_db)):
-    vo = await DeptService(db).get_by_id(dept_id)
-    return Result(data=vo)
 
 
 @router.get("/{dept_id}/form", summary="部门表单数据", dependencies=[Depends(require_perm("sys:dept:update"))])

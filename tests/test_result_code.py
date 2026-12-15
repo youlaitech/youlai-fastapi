@@ -1,9 +1,9 @@
-"""ResultCode 业务错误码 + HTTP 状态码映射测试。"""
+"""ResultCode 业务错误码 + HTTP 状态码映射测试"""
 
 import pytest
 
-from app.response import ResultCode
 from app.exceptions import BusinessException
+from app.response import ResultCode
 
 
 @pytest.mark.parametrize(
@@ -25,7 +25,7 @@ from app.exceptions import BusinessException
     ],
 )
 def test_result_code_http_status(code, expected_http):
-    """每个错误码应映射到正确的 HTTP 状态码。"""
+    """每个错误码应映射到正确的 HTTP 状态码"""
     assert code.http_status == expected_http
     assert isinstance(code.value, str)
     # str Enum 可直接当字符串使用
@@ -41,7 +41,7 @@ def test_result_code_http_status(code, expected_http):
     ],
 )
 def test_business_exception_http_status(code, msg):
-    """BusinessException 应携带正确的 HTTP 状态码。"""
+    """BusinessException 应携带正确的 HTTP 状态码"""
     exc = BusinessException(code=code, msg=msg)
     assert exc.code == code.value
     assert exc.http_status == code.http_status
@@ -49,15 +49,15 @@ def test_business_exception_http_status(code, msg):
 
 
 def test_business_exception_string_code():
-    """也支持直接传入字符串错误码（兼容旧代码）。"""
+    """也支持直接传入字符串错误码（兼容旧代码）"""
     exc = BusinessException(code="A0230", msg="test")
     assert exc.code == "A0230"
     assert exc.http_status == 401
 
 
 def test_result_code_is_enum():
-    """ResultCode 应为 Enum 类型。"""
+    """ResultCode 应为 Enum 类型"""
     assert isinstance(ResultCode.SUCCESS, ResultCode)
     # str Enum 特性
     assert ResultCode.SUCCESS == "00000"
-    assert "00000" == ResultCode.SUCCESS
+    assert ResultCode.SUCCESS == "00000"

@@ -108,7 +108,7 @@ const formConfig: CrudFormConfig<[[ entity_name ]]Form> = {
   })[mode],
   dialog: { width: 560 },
   /**
-   * 保存记录，更新目标使用打开表单时的主键。
+   * 保存记录，更新目标使用打开表单时的主键
    */
   submitForm(data, { mode, id }) {
     if (mode === "create") return [[ entity_name ]]API.create(data);
@@ -145,7 +145,7 @@ const formConfig: CrudFormConfig<[[ entity_name ]]Form> = {
 };
 
 /**
- * 加载编辑和查看所需的详情。
+ * 加载编辑和查看所需的详情
  */
 function loadFormData(row: CrudRecord): Promise<[[ entity_name ]]Form> {
   const rowKey = tableConfig.rowKey ?? "id";

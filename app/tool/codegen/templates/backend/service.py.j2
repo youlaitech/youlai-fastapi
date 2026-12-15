@@ -1,4 +1,4 @@
-"""[[ entity_name ]] 服务 — 由代码生成器生成。"""
+"""[[ entity_name ]] 服务 — 由代码生成器生成"""
 
 from sqlalchemy import {% if has_soft_delete %}func, select, update as sa_update{% else %}delete as sa_delete, func, select{% endif %}
 from sqlalchemy.ext.asyncio import AsyncSession

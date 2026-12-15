@@ -1,11 +1,15 @@
-"""用户域 ORM 模型。"""
+"""用户域 ORM 模型"""
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, SmallInteger, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, BaseIdMixin, SoftDeleteMixin, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.system.role.models import SysRole
 
 
 class SysUser(Base, BaseIdMixin, TimestampMixin, SoftDeleteMixin):
@@ -52,8 +56,12 @@ class SysUserIdentity(Base):
     display_name: Mapped[str | None] = mapped_column(String(128), comment="外部账号展示名")
     avatar_url: Mapped[str | None] = mapped_column(String(512), comment="外部账号头像")
     last_login_time: Mapped[datetime | None] = mapped_column(DateTime, comment="最近一次登录时间")
-    create_time: Mapped[datetime | None] = mapped_column(DateTime, server_default=func.now(), comment="关联创建时间")
-    update_time: Mapped[datetime | None] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    create_time: Mapped[datetime | None] = mapped_column(
+        DateTime, default=datetime.now, server_default=func.now(), comment="关联创建时间"
+    )
+    update_time: Mapped[datetime | None] = mapped_column(
+        DateTime, default=datetime.now, server_default=func.now(), onupdate=datetime.now
+    )
 
     __table_args__ = (
         UniqueConstraint("provider", "provider_account_id", name="uk_provider_account"),

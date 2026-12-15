@@ -1,16 +1,16 @@
-"""安全依赖注入 — get_current_user / require_perm。"""
+"""安全依赖注入 — get_current_user / require_perm"""
 
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
 from app.auth.schemas import SysUserDetails
 from app.auth.token import TokenManager, get_token_manager
+from app.constants import ROOT_ROLE_CODE
+from app.database import get_db
 from app.exceptions import BusinessException
 from app.response import ResultCode
-from app.constants import ROOT_ROLE_CODE
 
 oauth2_scheme = HTTPBearer(auto_error=False)
 
@@ -19,7 +19,7 @@ async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(oauth2_scheme),
     token_manager: TokenManager = Depends(get_token_manager),
 ) -> SysUserDetails:
-    """从请求头 Authorization: Bearer <token> 解析当前用户。"""
+    """从请求头 Authorization: Bearer <token> 解析当前用户"""
     if credentials is None:
         raise BusinessException(code=ResultCode.TOKEN_INVALID, msg="未提供认证令牌")
 
@@ -30,7 +30,7 @@ async def get_current_user(
 
 
 class PermissionChecker:
-    """权限校验工厂。"""
+    """权限校验工厂"""
 
     def __init__(self, required_perm: str | None = None):
         self.required_perm = required_perm
@@ -69,15 +69,5 @@ class PermissionChecker:
 
 
 def require_perm(perm: str | None = None) -> PermissionChecker:
-    """路由权限依赖注入 — 用法: Depends(require_perm('sys:user:create'))。"""
+    """路由权限依赖注入 — 用法: Depends(require_perm('sys:user:create'))"""
     return PermissionChecker(perm)
-
-
-async def get_optional_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(oauth2_scheme),
-    token_manager: TokenManager = Depends(get_token_manager),
-) -> SysUserDetails | None:
-    """可选用户 — 有 token 解析用户，无 token 返回 None。"""
-    if credentials is None:
-        return None
-    return await token_manager.parse_token(credentials.credentials)

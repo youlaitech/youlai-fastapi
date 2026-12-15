@@ -1,4 +1,4 @@
-"""菜单管理 Schemas。"""
+"""菜单管理 Schemas"""
 
 from pydantic import BaseModel, Field
 
@@ -7,9 +7,11 @@ from app.serializers import BigId
 
 class MenuQuery(BaseModel):
     keywords: str | None = None
+    status: int | None = None
 
 
 class MenuCreate(BaseModel):
+    id: BigId | None = None
     parentId: BigId = Field(default=0, description="父菜单ID")
     name: str = Field(..., min_length=1, max_length=64, description="菜单名称")
     type: str = Field(..., description="菜单类型 C-目录 M-菜单 E-外链 B-按钮")
@@ -42,14 +44,16 @@ class MenuVisibleForm(BaseModel):
 
 
 class MenuAiFillForm(BaseModel):
-    """AI 推断菜单配置入参。"""
+    """AI 推断菜单配置入参"""
+
     name: str = Field(..., min_length=1, description="菜单名称")
     type: str | None = Field(default=None, description="菜单类型 C-目录 M-菜单 E-外链 B-按钮")
     parentId: BigId | None = Field(default=None, description="上级菜单ID，用于参考同级菜单的命名风格")
 
 
 class MenuAiFillVO(BaseModel):
-    """AI 推断的菜单配置。"""
+    """AI 推断的菜单配置"""
+
     routePath: str | None = None
     perm: str | None = None
     iconKeywords: list[str] = Field(default_factory=list)
@@ -77,7 +81,8 @@ class MenuVO(BaseModel):
 
 
 class RouteVO(BaseModel):
-    """前端路由 VO。"""
+    """前端路由 VO"""
+
     name: str = ""
     path: str = ""
     component: str | None = None

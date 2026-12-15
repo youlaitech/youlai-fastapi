@@ -3,8 +3,8 @@
 import time
 import uuid
 
-from app.redis import get_redis
 from app.exceptions import BusinessException
+from app.redis import get_redis
 from app.response import ResultCode
 
 LUA_SLIDING_WINDOW = """
@@ -24,17 +24,15 @@ async def sliding_window_count(key: str, window_ms: int) -> int:
     now_ms = int(time.time() * 1000)
     member = str(uuid.uuid4())
     r = await get_redis()
-    result = await r.eval(
-        LUA_SLIDING_WINDOW, 1, key, now_ms, window_ms, member
-    )
+    result = await r.eval(LUA_SLIDING_WINDOW, 1, key, now_ms, window_ms, member)
     return int(result)
 
 
 async def check_rate_limit(key: str, limit: int, window_sec: int) -> int:
-    """滑动窗口限流检查，返回窗口内当前请求数。
+    """滑动窗口限流检查，返回窗口内当前请求数
 
     窗口内请求数超过 limit 时抛 BusinessException（HTTP 429）；
-    Redis 异常时放行（返回 0）。
+    Redis 异常时放行（返回 0）
     """
     try:
         count = await sliding_window_count(key, window_sec * 1000)

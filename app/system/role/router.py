@@ -1,4 +1,4 @@
-"""角色管理路由。"""
+"""角色管理路由"""
 
 from fastapi import APIRouter, Body, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +10,9 @@ from app.response import Result
 from app.system.log.constants import ActionTypeEnum, LogModuleEnum
 from app.system.log.operation_log import operation_log
 from app.system.role.schemas import (
-    RoleCreate, RoleQuery, RoleUpdate,
+    RoleCreate,
+    RoleQuery,
+    RoleUpdate,
 )
 from app.system.role.service import RoleService
 
@@ -19,11 +21,20 @@ router = APIRouter(prefix="/api/v1/roles", tags=["角色管理"])
 
 @router.get("", summary="角色分页列表", dependencies=[Depends(require_perm("sys:role:list"))])
 async def get_role_page(
-    pageNum: int = Query(default=1, ge=1), pageSize: int = Query(default=10, ge=1, le=100),
-    keywords: str | None = None, status: int | None = None,
+    pageNum: int = Query(default=1, ge=1),
+    pageSize: int = Query(default=10, ge=1, le=100),
+    keywords: str | None = None,
+    startDate: str | None = None,
+    endDate: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
-    query = RoleQuery(pageNum=pageNum, pageSize=pageSize, keywords=keywords, status=status)
+    query = RoleQuery(
+        pageNum=pageNum,
+        pageSize=pageSize,
+        keywords=keywords,
+        startDate=startDate,
+        endDate=endDate,
+    )
     result = await RoleService(db).get_page(query)
     return Result(data=result)
 
@@ -102,7 +113,9 @@ async def assign_role_menus(
     return Result(data=None)
 
 
-@router.get("/{role_id}/dept-ids", summary="获取角色部门ID集合", dependencies=[Depends(require_perm("sys:role:update"))])
+@router.get(
+    "/{role_id}/dept-ids", summary="获取角色部门ID集合", dependencies=[Depends(require_perm("sys:role:update"))]
+)
 async def get_role_dept_ids(role_id: int, db: AsyncSession = Depends(get_db)):
     ids = await RoleService(db).get_role_dept_ids(role_id)
     return Result(data=ids)

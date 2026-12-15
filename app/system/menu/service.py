@@ -1,10 +1,10 @@
-"""菜单管理服务 — 树形结构 CRUD + 路由生成。"""
+"""菜单管理服务 — 树形结构 CRUD + 路由生成"""
 
 from datetime import datetime
 
+from loguru import logger
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from loguru import logger
 
 from app.ai import chat_json, load_prompt
 from app.exceptions import BusinessException
@@ -21,26 +21,24 @@ MENU_TYPE_LABELS = {"C": "目录", "M": "菜单", "E": "外链", "B": "按钮"}
 
 
 def _menu_type_label(menu_type: str | None) -> str:
-    """菜单类型取中文名称，无匹配时沿用原值。"""
+    """菜单类型取中文名称，无匹配时沿用原值"""
     if not menu_type:
         return "未指定"
     return MENU_TYPE_LABELS.get(menu_type, menu_type)
 
 
 def normalize_params(value):
-    """菜单路由参数兼容共享库的两种形态：dict（本服务写入）与 boot 风格的 [{key,value}] 数组。"""
+    """菜单路由参数兼容共享库的两种形态：dict（本服务写入）与 boot 风格的 [{key,value}] 数组"""
     if isinstance(value, list):
         pairs = {
-            str(item.get("key")): item.get("value")
-            for item in value
-            if isinstance(item, dict) and item.get("key")
+            str(item.get("key")): item.get("value") for item in value if isinstance(item, dict) and item.get("key")
         }
         return pairs or None
     return value if isinstance(value, dict) else None
 
 
 def menu_tree_path_of(parent: SysMenu) -> str:
-    """子节点的父节点ID路径（含父不含己），如顶级目录下的菜单得到 0,1。"""
+    """子节点的父节点ID路径（含父不含己），如顶级目录下的菜单得到 0,1"""
     return f"{parent.tree_path},{parent.id}" if parent.tree_path else str(parent.id)
 
 
@@ -49,20 +47,18 @@ class MenuService:
         self.db = db
 
     async def get_tree(self, keywords: str | None = None) -> list[MenuVO]:
-        """查询菜单列表并组装为树形结构，支持按名称关键字筛选。"""
+        """查询菜单列表并组装为树形结构，支持按名称关键字筛选"""
         conditions = []
         if keywords:
             conditions.append(SysMenu.name.ilike(f"%{keywords}%"))
 
-        rows = await self.db.execute(
-            select(SysMenu).where(*conditions).order_by(SysMenu.sort.asc(), SysMenu.id.asc())
-        )
+        rows = await self.db.execute(select(SysMenu).where(*conditions).order_by(SysMenu.sort.asc(), SysMenu.id.asc()))
         menus = rows.scalars().all()
         vo_list = [self._to_vo(m) for m in menus]
         return self._build_tree(vo_list)
 
     async def get_by_id(self, menu_id: int) -> MenuVO:
-        """根据 id 获取菜单详情。"""
+        """根据 id 获取菜单详情"""
         result = await self.db.execute(select(SysMenu).where(SysMenu.id == menu_id))
         menu = result.scalar_one_or_none()
         if menu is None:
@@ -70,7 +66,7 @@ class MenuService:
         return self._to_vo(menu)
 
     async def get_options(self, types: list[str] | None = None) -> list[dict]:
-        """返回菜单下拉选项树（递归嵌套 children），可按菜单类型过滤。"""
+        """返回菜单下拉选项树（递归嵌套 children），可按菜单类型过滤"""
         stmt = select(SysMenu.id, SysMenu.parent_id, SysMenu.name, SysMenu.type).order_by(SysMenu.sort.asc())
         if types:
             stmt = stmt.where(SysMenu.type.in_(types))
@@ -94,7 +90,7 @@ class MenuService:
         return _build(0)
 
     async def get_menu_form(self, menu_id: int) -> MenuUpdate:
-        """获取菜单编辑表单数据。"""
+        """获取菜单编辑表单数据"""
         result = await self.db.execute(select(SysMenu).where(SysMenu.id == menu_id))
         menu = result.scalar_one_or_none()
         if menu is None:
@@ -118,7 +114,7 @@ class MenuService:
         )
 
     async def update_visible(self, menu_id: int, visible: int) -> None:
-        """切换菜单显示/隐藏状态（visible=1 显示，0 隐藏）。"""
+        """切换菜单显示/隐藏状态（visible=1 显示，0 隐藏）"""
         result = await self.db.execute(select(SysMenu).where(SysMenu.id == menu_id))
         menu = result.scalar_one_or_none()
         if menu is None:
@@ -127,7 +123,7 @@ class MenuService:
         await self.db.flush()
 
     async def create(self, form: MenuCreate) -> MenuVO:
-        """创建菜单并回填 tree_path 祖先路径；目录/外链的 component 取值规则见内联注释。"""
+        """创建菜单并回填 tree_path 祖先路径；目录/外链的 component 取值规则见内联注释"""
         # 父级层级校验：按钮只能挂在菜单下，其他类型只能挂在顶级或目录下
         parent = await self._check_parent(form.type, form.parentId)
 
@@ -144,9 +140,7 @@ class MenuService:
 
         # 路由名称唯一性校验（仅菜单和内嵌外链）
         if needs_route_name and form.routeName:
-            exists = await self.db.execute(
-                select(SysMenu.id).where(SysMenu.route_name == form.routeName)
-            )
+            exists = await self.db.execute(select(SysMenu.id).where(SysMenu.route_name == form.routeName))
             if exists.scalar() is not None:
                 raise BusinessException(code=ResultCode.OPERATE_DENIED, msg="路由名称已存在")
 
@@ -191,24 +185,26 @@ class MenuService:
     async def add_menu_for_codegen(
         self, parent_menu_id: int, module_name: str, business_name: str, entity_name: str, perm_prefix: str
     ) -> None:
-        """代码生成保存配置时创建页面菜单与增删改查按钮；按路由名去重，重复保存不再挂出多份菜单。"""
+        """代码生成保存配置时创建页面菜单与增删改查按钮；按路由名去重，重复保存不再挂出多份菜单"""
         exists = await self.db.execute(select(SysMenu.id).where(SysMenu.route_name == entity_name))
         if exists.scalar() is not None:
             return
 
         entity_kebab = kebab_case(entity_name)
-        await self.create(MenuCreate(
-            parentId=parent_menu_id,
-            name=business_name,
-            type="M",
-            routeName=entity_name,
-            routePath=entity_kebab,
-            component=f"{module_name}/{entity_kebab}/index",
-            keepAlive=1,
-            visible=1,
-            generateCrudButtons=True,
-            buttonPermPrefix=perm_prefix,
-        ))
+        await self.create(
+            MenuCreate(
+                parentId=parent_menu_id,
+                name=business_name,
+                type="M",
+                routeName=entity_name,
+                routePath=entity_kebab,
+                component=f"{module_name}/{entity_kebab}/index",
+                keepAlive=1,
+                visible=1,
+                generateCrudButtons=True,
+                buttonPermPrefix=perm_prefix,
+            )
+        )
 
     async def update(self, form: MenuUpdate) -> MenuVO:
         result = await self.db.execute(select(SysMenu).where(SysMenu.id == form.id))
@@ -272,7 +268,7 @@ class MenuService:
         return self._to_vo(menu)
 
     async def delete(self, menu_id: int) -> None:
-        """删除菜单并级联删除子菜单（按 tree_path 判定后代），同时解绑角色菜单。"""
+        """删除菜单并级联删除子菜单（按 tree_path 判定后代），同时解绑角色菜单"""
         result = await self.db.execute(select(SysMenu).where(SysMenu.id == menu_id))
         menu = result.scalar_one_or_none()
         if menu is None:
@@ -299,7 +295,7 @@ class MenuService:
         logger.info(f"Menu deleted: {menu.name} (含子菜单 {len(menu_ids) - 1} 个)")
 
     async def get_routes(self, roles: set[str] = None, is_root: bool = False) -> list[RouteVO]:
-        """生成前端动态路由树，按用户角色及状态过滤。"""
+        """生成前端动态路由树，按用户角色及状态过滤"""
         # B=按钮类型不进入前端路由；仅返回菜单/目录/外链且可见的菜单
         stmt = select(SysMenu).where(SysMenu.type != "B", SysMenu.visible == 1)
 
@@ -320,7 +316,7 @@ class MenuService:
         return self._build_route_tree(node_list)
 
     async def _check_parent(self, menu_type: str | None, parent_id: int | None) -> SysMenu | None:
-        """校验上级菜单层级：按钮只能挂在菜单下，其他类型只能挂在顶级或目录下；返回上级菜单供 tree_path 复用。"""
+        """校验上级菜单层级：按钮只能挂在菜单下，其他类型只能挂在顶级或目录下；返回上级菜单供 tree_path 复用"""
         if not parent_id or parent_id == 0:
             if menu_type == "B":
                 raise BusinessException(code=ResultCode.OPERATE_DENIED, msg="按钮权限只能挂在菜单下")
@@ -338,38 +334,37 @@ class MenuService:
         return parent
 
     async def _next_sort(self, parent_id: int | None) -> int:
-        """同级菜单的最大排序 + 1。"""
+        """同级菜单的最大排序 + 1"""
         rows = await self.db.execute(
-            select(SysMenu.sort)
-            .where(SysMenu.parent_id == (parent_id or 0))
-            .order_by(SysMenu.sort.desc())
-            .limit(1)
+            select(SysMenu.sort).where(SysMenu.parent_id == (parent_id or 0)).order_by(SysMenu.sort.desc()).limit(1)
         )
         max_sort = rows.scalar()
         return (max_sort or 0) + 1
 
     async def _create_crud_buttons(self, menu: SysMenu, perm_prefix: str) -> None:
-        """生成增删改查按钮权限。"""
+        """生成增删改查按钮权限"""
         names = ["查询", "新增", "修改", "删除"]
         actions = ["list", "create", "update", "delete"]
         # 按钮的后代路径 = 所属菜单的祖先路径 + 所属菜单ID，删除菜单时据此级联
         button_tree_path = menu_tree_path_of(menu)
 
-        for index, (name, action) in enumerate(zip(names, actions)):
-            self.db.add(SysMenu(
-                parent_id=menu.id,
-                tree_path=button_tree_path,
-                name=name,
-                type="B",
-                perm=f"{perm_prefix}:{action}",
-                visible=1,
-                sort=index + 1,
-                create_time=datetime.now(),
-            ))
+        for index, (name, action) in enumerate(zip(names, actions, strict=True)):
+            self.db.add(
+                SysMenu(
+                    parent_id=menu.id,
+                    tree_path=button_tree_path,
+                    name=name,
+                    type="B",
+                    perm=f"{perm_prefix}:{action}",
+                    visible=1,
+                    sort=index + 1,
+                    create_time=datetime.now(),
+                )
+            )
         await self.db.flush()
 
     async def ai_fill(self, form: MenuAiFillForm) -> MenuAiFillVO:
-        """推断菜单配置，命名风格参照同级菜单。"""
+        """推断菜单配置，命名风格参照同级菜单"""
         content = await chat_json(load_prompt(SYSTEM_PROMPT_PATH), await self._build_ai_prompt(form))
         icon_keywords = content.get("iconKeywords")
         return MenuAiFillVO(
@@ -379,7 +374,7 @@ class MenuService:
         )
 
     async def _build_ai_prompt(self, form: MenuAiFillForm) -> str:
-        """构造用户提示词，附带同级菜单样本供模型沿用既有命名风格。"""
+        """构造用户提示词，附带同级菜单样本供模型沿用既有命名风格"""
         parent_id = form.parentId or 0
         parent = await self.db.get(SysMenu, parent_id) if parent_id else None
 
@@ -410,13 +405,22 @@ class MenuService:
         return "\n".join(text) + "\n"
 
     def _to_vo(self, m: SysMenu) -> MenuVO:
-        """ORM 对象转菜单视图对象（MenuVO）。"""
+        """ORM 对象转菜单视图对象（MenuVO）"""
         return MenuVO(
-            id=m.id, parentId=m.parent_id, name=m.name, type=m.type,
-            routeName=m.route_name, routePath=m.route_path, component=m.component,
-            externalUrl=m.external_url, perm=m.perm,
-            keepAlive=m.keep_alive, visible=m.visible,
-            sort=m.sort, icon=m.icon, redirect=m.redirect,
+            id=m.id,
+            parentId=m.parent_id,
+            name=m.name,
+            type=m.type,
+            routeName=m.route_name,
+            routePath=m.route_path,
+            component=m.component,
+            externalUrl=m.external_url,
+            perm=m.perm,
+            keepAlive=m.keep_alive,
+            visible=m.visible,
+            sort=m.sort,
+            icon=m.icon,
+            redirect=m.redirect,
             params=normalize_params(m.params),
         )
 
@@ -453,12 +457,12 @@ class MenuService:
         )
 
     def _to_route_with_parent(self, m: SysMenu) -> tuple[int, int, RouteVO]:
-        """返回 (id, parentId, RouteVO)，供上层组装路由树。"""
+        """返回 (id, parentId, RouteVO)，供上层组装路由树"""
         return (m.id, m.parent_id, self._to_route(m))
 
     @staticmethod
     def _build_tree(vo_list: list[MenuVO]) -> list[MenuVO]:
-        """将扁平菜单列表按 parent_id 组装为树形结构。"""
+        """将扁平菜单列表按 parent_id 组装为树形结构"""
         node_map = {vo.id: vo for vo in vo_list}
         tree = []
         for vo in vo_list:
@@ -471,7 +475,7 @@ class MenuService:
 
     @staticmethod
     def _build_route_tree(node_list: list[tuple[int, int, RouteVO]]) -> list[RouteVO]:
-        """根据 (id, parentId, RouteVO) 构建路由树。"""
+        """根据 (id, parentId, RouteVO) 构建路由树"""
         id_map: dict[int, RouteVO] = {}
         parent_map: dict[int, int] = {}
         for nid, pid, route in node_list:

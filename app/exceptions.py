@@ -1,4 +1,4 @@
-"""异常处理 — HTTP 状态码与 body 业务码双轨。"""
+"""异常处理 — HTTP 状态码与 body 业务码双轨"""
 
 import traceback
 
@@ -11,7 +11,7 @@ from app.response import ResultCode
 
 
 class BusinessException(Exception):
-    """业务异常 — 携带业务错误码、HTTP 状态码和提示信息。"""
+    """业务异常 — 携带业务错误码、HTTP 状态码和提示信息"""
 
     def __init__(
         self,
@@ -27,7 +27,7 @@ class BusinessException(Exception):
 
 
 async def business_exception_handler(request: Request, exc: BusinessException) -> JSONResponse:
-    """业务异常 — 返回对应 HTTP 状态码与 body code。"""
+    """业务异常 — 返回对应 HTTP 状态码与 body code"""
     logger.warning(f"BusinessException | code={exc.code} http={exc.http_status} msg={exc.msg} path={request.url.path}")
     return JSONResponse(
         status_code=exc.http_status,
@@ -36,7 +36,7 @@ async def business_exception_handler(request: Request, exc: BusinessException) -
 
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-    """请求参数校验异常 — HTTP 422 + body code A0400。"""
+    """请求参数校验异常 — HTTP 422 + body code A0400"""
     errors = exc.errors()
     msg = "; ".join(f"{e['loc'][-1] if e['loc'] else '?'}: {e['msg']}" for e in errors)
     logger.warning(f"ValidationError | path={request.url.path} errors={msg}")
@@ -47,7 +47,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 
 async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    """兜底异常 — HTTP 500，body code B0001。"""
+    """兜底异常 — HTTP 500，body code B0001"""
     logger.error(f"UnhandledException | path={request.url.path}\n{traceback.format_exc()}")
     return JSONResponse(
         status_code=500,

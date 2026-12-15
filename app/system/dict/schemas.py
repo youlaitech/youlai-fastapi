@@ -1,4 +1,4 @@
-"""字典管理 Schemas。"""
+"""字典管理 Schemas"""
 
 from datetime import datetime
 
@@ -8,8 +8,8 @@ from app.serializers import BigId
 
 
 def _orm_alias(camel: str, snake: str) -> AliasChoices:
-    """兼容两种来源：读取 ORM 时用下划线字段，接收前端 JSON 时驼峰/下划线都认。"""
-    return AliasChoices(snake, camel)
+    """兼容驼峰与下划线字段名"""
+    return AliasChoices(camel, snake)
 
 
 class DictQuery(BaseModel):
@@ -25,6 +25,7 @@ class DictItemQuery(BaseModel):
 
 
 class DictCreate(BaseModel):
+    id: BigId | None = None
     dictCode: str = Field(..., min_length=1, max_length=50, description="类型编码")
     name: str = Field(..., min_length=1, max_length=50, description="类型名称")
     status: int = Field(default=1)
@@ -33,8 +34,7 @@ class DictCreate(BaseModel):
 
 class DictUpdate(BaseModel):
     id: BigId
-    dictCode: str = Field(..., min_length=1, max_length=50,
-                          validation_alias=_orm_alias("dictCode", "dict_code"))
+    dictCode: str = Field(..., min_length=1, max_length=50, validation_alias=_orm_alias("dictCode", "dict_code"))
     name: str = Field(..., min_length=1, max_length=50)
     status: int = Field(default=1)
     remark: str | None = None
@@ -45,27 +45,26 @@ class DictForm(DictUpdate):
 
 
 class DictItemCreate(BaseModel):
-    dictCode: str | None = Field(default=None, description="关联字典编码",
-                                 validation_alias=_orm_alias("dictCode", "dict_code"))
+    id: BigId | None = None
+    dictCode: str | None = Field(
+        default=None, description="关联字典编码", validation_alias=_orm_alias("dictCode", "dict_code")
+    )
     value: str = Field(..., max_length=50)
     label: str = Field(..., max_length=100)
-    tagType: str | None = Field(default=None, max_length=50,
-                                validation_alias=_orm_alias("tagType", "tag_type"))
+    tagType: str | None = Field(default=None, max_length=50, validation_alias=_orm_alias("tagType", "tag_type"))
     status: int = Field(default=1)
     sort: int = Field(default=0)
-    remark: str | None = None
 
 
 class DictItemUpdate(BaseModel):
-    id: BigId
-    # 字典编码由路径参数注入（与参考实现一致），请求体可不带
+    id: BigId | None = None
+    # 字典编码由路径参数注入，请求体可不带
     dictCode: str | None = Field(default=None, validation_alias=_orm_alias("dictCode", "dict_code"))
     value: str
     label: str
     tagType: str | None = Field(default=None, validation_alias=_orm_alias("tagType", "tag_type"))
     status: int = Field(default=1)
     sort: int = Field(default=0)
-    remark: str | None = None
 
 
 class DictItemForm(DictItemUpdate):
@@ -73,7 +72,7 @@ class DictItemForm(DictItemUpdate):
 
 
 def _format_time(value):
-    """ORM datetime 转成与其它后端一致的字符串格式。"""
+    """ORM datetime 转成与其它后端一致的字符串格式"""
     return value.strftime("%Y-%m-%d %H:%M:%S") if isinstance(value, datetime) else value
 
 

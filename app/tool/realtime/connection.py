@@ -1,9 +1,10 @@
-"""实时 WebSocket 连接处理。"""
+"""实时 WebSocket 连接处理"""
 
 import asyncio
 import json
 import time
 import uuid
+from contextlib import suppress
 from typing import Any
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -12,12 +13,13 @@ from loguru import logger
 from app.redis import get_redis
 from app.tool.realtime.manager import (
     encode,
+    mark_connection_closed,
+    mark_connection_opened,
     mark_offline,
     mark_online,
     topic_channel,
     user_channel,
 )
-from app.tool.realtime.manager import mark_connection_closed, mark_connection_opened
 from app.tool.realtime.topics import CONNECTION_READY, HEARTBEAT_PING, HEARTBEAT_PONG, HEARTBEAT_TIMEOUT_MS
 
 # 心跳间隔与应答超时（秒）
@@ -29,7 +31,7 @@ _MAX_MESSAGE_BYTES = 16 * 1024
 
 
 async def realtime_connect(websocket: WebSocket, grant: dict) -> None:
-    """建立实时连接并收发消息。"""
+    """建立实时连接并收发消息"""
     username = grant["username"]
     topics = set(grant.get("topics") or [])
 
@@ -50,7 +52,7 @@ async def realtime_connect(websocket: WebSocket, grant: dict) -> None:
     state: dict[str, Any] = {"last_pong": time.monotonic(), "pending_ping_id": None}
 
     async def listen() -> None:
-        """把 Redis 订阅到的消息搬到本地队列。"""
+        """把 Redis 订阅到的消息搬到本地队列"""
         try:
             async for msg in pubsub.listen():
                 if msg["type"] == "message":
@@ -61,11 +63,11 @@ async def realtime_connect(websocket: WebSocket, grant: dict) -> None:
             logger.exception("Redis 监听异常")
 
     async def sender() -> None:
-        """发送队列中的消息，无消息时按间隔发送心跳。"""
+        """发送队列中的消息，无消息时按间隔发送心跳"""
         while True:
             try:
                 raw = await asyncio.wait_for(queue.get(), timeout=_PING_INTERVAL)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 if time.monotonic() - state["last_pong"] >= _PONG_TIMEOUT:
                     logger.info(f"实时连接心跳超时: user={username}")
                     await websocket.close(code=4011)
@@ -87,7 +89,7 @@ async def realtime_connect(websocket: WebSocket, grant: dict) -> None:
             await websocket.send_text(raw)
 
     async def receiver() -> None:
-        """接收客户端心跳响应，其余消息忽略。"""
+        """接收客户端心跳响应，其余消息忽略"""
         while True:
             data = await websocket.receive_text()
             if len(data.encode("utf-8")) > _MAX_MESSAGE_BYTES:
@@ -113,10 +115,8 @@ async def realtime_connect(websocket: WebSocket, grant: dict) -> None:
         pass
     finally:
         listen_task.cancel()
-        try:
+        with suppress(asyncio.CancelledError):
             await listen_task
-        except asyncio.CancelledError:
-            pass
         try:
             await pubsub.unsubscribe(*channels)
             await pubsub.close()

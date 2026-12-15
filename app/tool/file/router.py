@@ -1,19 +1,20 @@
-"""文件管理 — S3（RustFS）上传下载。"""
+"""文件管理 — S3（RustFS）上传下载"""
 
 import asyncio
 import io
+import json
 import uuid
 from datetime import datetime
 
 import boto3
 from botocore.client import Config
-from fastapi import APIRouter, Depends, UploadFile, File
+from fastapi import APIRouter, Depends, File, UploadFile
 from loguru import logger
 from pydantic import BaseModel
 
+from app.auth.schemas import SysUserDetails
 from app.config import settings
 from app.dependencies import get_current_user
-from app.auth.schemas import SysUserDetails
 from app.exceptions import BusinessException
 from app.response import Result, ResultCode
 
@@ -32,7 +33,7 @@ class FileVO(BaseModel):
 
 
 def _get_s3_client():
-    """构造 S3 客户端（指向 RustFS 等 S3 兼容服务，路径风格寻址）。"""
+    """构造 S3 客户端（指向 RustFS 等 S3 兼容服务，路径风格寻址）"""
     endpoint = ("https://" if settings.S3_SECURE else "http://") + settings.S3_ENDPOINT
     return boto3.client(
         "s3",
@@ -45,7 +46,7 @@ def _get_s3_client():
 
 
 def _validate_file(file: UploadFile) -> str:
-    """校验文件大小和类型，返回扩展名。"""
+    """校验文件大小和类型，返回扩展名"""
     # 扩展名校验
     ext = file.filename.rsplit(".", 1)[-1].lower() if file.filename and "." in file.filename else ""
     if ALLOWED_EXTENSIONS and ext not in ALLOWED_EXTENSIONS:
@@ -57,7 +58,7 @@ def _validate_file(file: UploadFile) -> str:
 
 
 async def _ensure_bucket(client, bucket: str) -> None:
-    """检查并创建 S3 bucket（同步调用放进线程池，避免阻塞事件循环）。"""
+    """检查并创建 S3 bucket（同步调用放进线程池，避免阻塞事件循环）"""
     loop = asyncio.get_running_loop()
 
     def _sync():
@@ -68,11 +69,18 @@ async def _ensure_bucket(client, bucket: str) -> None:
             if exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 404:
                 raise
             client.create_bucket(Bucket=bucket)
-            policy = (
-                '{"Version":"2012-10-17","Statement":['
-                '{"Effect":"Allow","Principal":{"AWS":["*"]},'
-                '"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::%s/*"]}]}'
-                % bucket
+            policy = json.dumps(
+                {
+                    "Version": "2012-10-17",
+                    "Statement": [
+                        {
+                            "Effect": "Allow",
+                            "Principal": {"AWS": ["*"]},
+                            "Action": ["s3:GetObject"],
+                            "Resource": [f"arn:aws:s3:::{bucket}/*"],
+                        }
+                    ],
+                }
             )
             client.put_bucket_policy(Bucket=bucket, Policy=policy)
 
@@ -84,7 +92,7 @@ async def upload_file(
     file: UploadFile = File(...),
     user: SysUserDetails = Depends(get_current_user),
 ):
-    """上传文件到 S3（RustFS）。"""
+    """上传文件到 S3（RustFS）"""
     ext = _validate_file(file)
     content = await file.read()
     if len(content) > MAX_FILE_SIZE:
@@ -122,7 +130,7 @@ async def upload_file(
 
 @router.delete("", summary="删除文件")
 async def delete_file(filePath: str, user: SysUserDetails = Depends(get_current_user)):
-    """从 S3（RustFS）删除文件。"""
+    """从 S3（RustFS）删除文件"""
     client = _get_s3_client()
     bucket = settings.S3_BUCKET
 
@@ -130,7 +138,7 @@ async def delete_file(filePath: str, user: SysUserDetails = Depends(get_current_
     path = filePath.split("?", 1)[0]
     marker = f"/{bucket}/"
     index = path.find(marker)
-    object_name = path[index + len(marker):] if index >= 0 else path.lstrip("/")
+    object_name = path[index + len(marker) :] if index >= 0 else path.lstrip("/")
     if not object_name:
         raise BusinessException(code=ResultCode.PARAM_VALID_FAIL, msg="文件路径不合法")
     loop = asyncio.get_running_loop()

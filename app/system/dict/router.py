@@ -1,6 +1,4 @@
-"""字典管理路由。"""
-
-import time
+"""字典管理路由"""
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,14 +7,18 @@ from app.auth.schemas import SysUserDetails
 from app.database import get_db
 from app.dependencies import get_current_user, require_perm
 from app.response import Result
+from app.system.dict.schemas import (
+    DictCreate,
+    DictItemCreate,
+    DictItemQuery,
+    DictItemUpdate,
+    DictUpdate,
+)
+from app.system.dict.service import DictService
 from app.system.log.constants import ActionTypeEnum, LogModuleEnum
 from app.system.log.operation_log import operation_log
 from app.tool.realtime.manager import broadcast
 from app.tool.realtime.topics import DICT_CHANGED, TOPIC_DICT
-from app.system.dict.schemas import (
-    DictCreate, DictItemCreate, DictItemQuery, DictItemUpdate, DictItemVO, DictUpdate,
-)
-from app.system.dict.service import DictService
 
 router = APIRouter(prefix="/api/v1/dicts", tags=["字典管理"])
 
@@ -29,6 +31,7 @@ async def get_dict_page(
     db: AsyncSession = Depends(get_db),
 ):
     from app.system.dict.schemas import DictQuery
+
     result = await DictService(db).get_type_page(DictQuery(pageNum=pageNum, pageSize=pageSize, keywords=keywords))
     return Result(data=result)
 
@@ -76,7 +79,6 @@ async def delete_dict(
     # 删除前取出 dictCode 列表
     codes = await DictService(db).get_dict_codes_by_ids(ids)
     await DictService(db).delete_type(ids)
-    ts = int(time.time() * 1000)
     for code in codes:
         await broadcast(TOPIC_DICT, DICT_CHANGED, {"dictCode": code})
     return Result(data=None)
@@ -119,7 +121,9 @@ async def create_dict_item(
     return Result(data=result)
 
 
-@router.put("/{dict_code}/items/{item_id}", summary="更新字典项", dependencies=[Depends(require_perm("sys:dict-item:update"))])
+@router.put(
+    "/{dict_code}/items/{item_id}", summary="更新字典项", dependencies=[Depends(require_perm("sys:dict-item:update"))]
+)
 async def update_dict_item(dict_code: str, item_id: int, form: DictItemUpdate, db: AsyncSession = Depends(get_db)):
     form.id = item_id
     form.dictCode = dict_code
@@ -128,7 +132,9 @@ async def update_dict_item(dict_code: str, item_id: int, form: DictItemUpdate, d
     return Result(data=None)
 
 
-@router.delete("/{dict_code}/items/{item_ids}", summary="删除字典项", dependencies=[Depends(require_perm("sys:dict-item:delete"))])
+@router.delete(
+    "/{dict_code}/items/{item_ids}", summary="删除字典项", dependencies=[Depends(require_perm("sys:dict-item:delete"))]
+)
 @operation_log(module=LogModuleEnum.DICT, action_type=ActionTypeEnum.DELETE, title="删除字典项")
 async def delete_dict_items(
     request: Request,

@@ -1,4 +1,4 @@
-"""实时推送路由。"""
+"""实时推送路由"""
 
 from fastapi import APIRouter, Depends, Query, WebSocket
 from fastapi.security import HTTPAuthorizationCredentials
@@ -18,8 +18,10 @@ router = APIRouter(prefix="/api/v1/realtime", tags=["实时推送"])
 
 
 class RealtimeTicketRequest(BaseModel):
-    """申请握手票据的请求体。"""
+    """申请握手票据的请求体"""
 
+    clientInstanceId: str = Field(..., pattern=r"^[A-Za-z0-9_-]{16,128}$", description="客户端实例标识")
+    platform: str = Field(..., pattern=r"^(web|mp-weixin|app)$", description="运行平台")
     topics: list[str] = Field(..., description="订阅主题，须包含 notice")
 
 
@@ -29,7 +31,7 @@ async def create_realtime_ticket(
     credentials: HTTPAuthorizationCredentials = Depends(oauth2_scheme),
     user: SysUserDetails = Depends(get_current_user),
 ):
-    """校验访问凭证与订阅主题后签发一次性票据。"""
+    """校验访问凭证与订阅主题后签发一次性票据"""
     topics = request.topics
     if TOPIC_NOTICE not in topics:
         raise BusinessException(msg="订阅主题须包含 notice")
@@ -44,7 +46,7 @@ async def create_realtime_ticket(
 
 @router.get("/presence", summary="在线状态")
 async def presence():
-    """返回当前节点的在线状态快照。"""
+    """返回当前节点的在线状态快照"""
     return Result(data=await presence_snapshot())
 
 
@@ -54,7 +56,7 @@ async def realtime_ws(
     ticket: str = Query(..., description="一次性握手票据"),
     token_manager: TokenManager = Depends(get_token_manager),
 ):
-    """实时连接握手，票据只能使用一次且 30 秒内有效。"""
+    """实时连接握手，票据只能使用一次且 30 秒内有效"""
     grant = await consume_ticket(ticket)
     if grant is None:
         await websocket.close(code=4001)

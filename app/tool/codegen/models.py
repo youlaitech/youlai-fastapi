@@ -1,9 +1,9 @@
-"""代码生成配置 ORM 模型 — gen_table / gen_table_column。"""
+"""代码生成配置 ORM 模型 — gen_table / gen_table_column"""
 
-from sqlalchemy import BigInteger, Integer, SmallInteger, String, ForeignKey
+from sqlalchemy import BigInteger, ForeignKey, Integer, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.database import Base, BaseIdMixin, TimestampMixin, SoftDeleteMixin
+from app.database import Base, BaseIdMixin, SoftDeleteMixin, TimestampMixin
 
 
 class GenTable(Base, BaseIdMixin, TimestampMixin, SoftDeleteMixin):
@@ -23,7 +23,9 @@ class GenTable(Base, BaseIdMixin, TimestampMixin, SoftDeleteMixin):
 class GenTableColumn(Base, BaseIdMixin, TimestampMixin):
     __tablename__ = "gen_table_column"
 
-    table_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("gen_table.id", ondelete="CASCADE"), comment="关联 gen_table.id")
+    table_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("gen_table.id", ondelete="CASCADE"), comment="关联 gen_table.id"
+    )
     column_name: Mapped[str | None] = mapped_column(String(100), comment="列名")
     column_type: Mapped[str | None] = mapped_column(String(50), comment="列类型")
     column_length: Mapped[int | None] = mapped_column(Integer, comment="列长度")

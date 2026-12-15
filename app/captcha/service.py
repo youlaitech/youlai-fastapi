@@ -1,4 +1,4 @@
-"""图形验证码服务 — Pillow 生成 + Redis 存储。"""
+"""图形验证码服务 — Pillow 生成 + Redis 存储"""
 
 import asyncio
 import base64
@@ -7,8 +7,8 @@ import random
 import string
 import uuid
 
-from PIL import Image, ImageDraw, ImageFont
 from loguru import logger
+from PIL import Image, ImageDraw, ImageFont
 
 from app.auth.schemas import CaptchaResult
 from app.captcha.constants import CAPTCHA_TTL
@@ -17,11 +17,11 @@ from app.redis import get_redis
 
 
 class CaptchaService:
-    """图形验证码服务。"""
+    """图形验证码服务"""
 
     @staticmethod
     def _random_code(length: int = 4) -> str:
-        """生成随机字母数字验证码。"""
+        """生成随机字母数字验证码"""
         chars = string.ascii_letters + string.digits
         # 排除易混淆字符
         chars = chars.translate(str.maketrans("", "", "0OIl1"))
@@ -29,7 +29,7 @@ class CaptchaService:
 
     @staticmethod
     def _generate_image(code: str, width: int = 130, height: int = 50) -> bytes:
-        """Pillow 生成带干扰的验证码图片。"""
+        """Pillow 生成带干扰的验证码图片"""
         img = Image.new("RGB", (width, height), color=(240, 240, 240))
         draw = ImageDraw.Draw(img)
 
@@ -61,7 +61,7 @@ class CaptchaService:
         return buf.getvalue()
 
     async def generate(self) -> CaptchaResult:
-        """生成验证码并存入 Redis。"""
+        """生成验证码并存入 Redis"""
         code = self._random_code(4)
         captcha_id = uuid.uuid4().hex
 
@@ -81,7 +81,7 @@ class CaptchaService:
         return CaptchaResult(captchaId=captcha_id, captchaBase64=f"data:image/png;base64,{img_base64}")
 
     async def verify(self, captcha_id: str, code: str) -> bool:
-        """校验验证码 — 一次性使用。"""
+        """校验验证码 — 一次性使用"""
         redis_client = await get_redis()
         key = f"{REDIS_CAPTCHA_PREFIX}{captcha_id}"
         stored = await redis_client.get(key)

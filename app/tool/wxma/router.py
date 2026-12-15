@@ -1,4 +1,4 @@
-"""微信小程序认证路由。"""
+"""微信小程序认证路由"""
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -17,7 +17,7 @@ class WxMaPhoneLoginForm(BaseModel):
 
 
 class WxMaBindMobileForm(BaseModel):
-    openid: str = Field(...)
+    loginCode: str = Field(..., description="微信登录凭证 code")
     mobile: str = Field(...)
     smsCode: str = Field(...)
 

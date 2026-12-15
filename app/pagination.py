@@ -1,8 +1,7 @@
-"""分页工具，集成 fastapi-pagination。"""
+"""分页工具，集成 fastapi-pagination"""
 
 from typing import TypeVar
 
-from fastapi import Query
 from fastapi_pagination import Page as FastAPIPage
 from fastapi_pagination.ext.sqlalchemy import paginate as sqlalchemy_paginate
 from pydantic import BaseModel, Field
@@ -16,7 +15,7 @@ T = TypeVar("T")
 
 
 class PageQuery(BaseModel):
-    """分页查询参数。"""
+    """分页查询参数"""
 
     pageNum: int = Field(default=1, ge=1, description="当前页码")
     pageSize: int = Field(
@@ -28,7 +27,7 @@ class PageQuery(BaseModel):
 
 
 class PageResult(BaseModel):
-    """分页查询响应结构。"""
+    """分页查询响应结构"""
 
     records: list = Field(default_factory=list, serialization_alias="list", description="数据列表")
     total: int = Field(default=0, description="总条数")
@@ -50,7 +49,7 @@ async def paginate_query(
     stmt: Select,
     query: PageQuery,
 ) -> PageResult:
-    """使用 fastapi-pagination 执行分页查询，返回项目 PageResult。
+    """使用 fastapi-pagination 执行分页查询，返回项目 PageResult
 
     用法:
         result = await paginate_query(db, select(SysUser).where(...), query)

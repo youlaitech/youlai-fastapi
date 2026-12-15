@@ -1,4 +1,4 @@
-"""菜单域常量。"""
+"""菜单域常量"""
 
 
 class MenuTypeEnum:
