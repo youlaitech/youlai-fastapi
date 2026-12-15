@@ -1,12 +1,12 @@
-"""实时推送管理 — Redis Pub/Sub 通道与在线状态。
+"""实时推送管理 — Redis Pub/Sub 通道与在线状态
 
 主题广播走 realtime:topic:{topic}，定向推送走 realtime:user:{username}，
-在线用户集合存 Redis Set realtime:online，跨 worker 共享。
+在线用户集合存 Redis Set realtime:online，跨 worker 共享
 """
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from app.redis import get_redis
@@ -21,17 +21,17 @@ NODE_ID = uuid.uuid4().hex
 
 
 def topic_channel(topic: str) -> str:
-    """主题广播频道名。"""
+    """主题广播频道名"""
     return f"{_TOPIC_CHANNEL_PREFIX}{topic}"
 
 
 def user_channel(username: str) -> str:
-    """用户定向推送频道名。"""
+    """用户定向推送频道名"""
     return f"{_USER_CHANNEL_PREFIX}{username}"
 
 
 def encode(type_: str, payload: Any) -> str:
-    """按协议封装服务端消息。"""
+    """按协议封装服务端消息"""
     return json.dumps(
         {
             "version": 1,
@@ -45,13 +45,13 @@ def encode(type_: str, payload: Any) -> str:
 
 
 async def broadcast(topic: str, type_: str, payload: Any) -> None:
-    """向订阅该主题的全部连接广播消息。"""
+    """向订阅该主题的全部连接广播消息"""
     redis = await get_redis()
     await redis.publish(topic_channel(topic), encode(type_, payload))
 
 
 async def send_to_user(username: str, type_: str, payload: Any) -> None:
-    """定向推送给指定用户的所有在线连接。"""
+    """定向推送给指定用户的所有在线连接"""
     redis = await get_redis()
     await redis.publish(user_channel(username), encode(type_, payload))
 
@@ -83,7 +83,7 @@ async def mark_connection_closed(connection_id: int) -> None:
 async def presence_snapshot() -> dict:
     """生成在线状态快照"""
     redis = await get_redis()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return {
         "onlineUsers": await redis.scard(_ONLINE_SET),
         "onlineConnections": await redis.scard(_CONNECTIONS_SET),
@@ -93,6 +93,6 @@ async def presence_snapshot() -> dict:
 
 
 async def get_online_users() -> list[str]:
-    """在线用户名列表。"""
+    """在线用户名列表"""
     redis = await get_redis()
     return list(await redis.smembers(_ONLINE_SET))

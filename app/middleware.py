@@ -1,4 +1,4 @@
-"""全局中间件。"""
+"""全局中间件"""
 
 import time
 
@@ -9,8 +9,9 @@ from loguru import logger
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.config import settings
-from app.rate_limit import check_rate_limit
+from app.constants import REDIS_RATE_LIMIT_PREFIX
 from app.exceptions import BusinessException
+from app.rate_limit import check_rate_limit
 
 
 def setup_cors(app):
@@ -27,9 +28,11 @@ def setup_cors(app):
         )
         return
 
+    allowed_origins = [origin.strip() for origin in settings.ALLOWED_ORIGINS.split(",") if origin.strip()]
     app.add_middleware(
         CORSMiddleware,
-        allow_origin_regex=r"https?://.*" if settings.DEBUG else settings.ALLOWED_ORIGINS or "http://localhost",
+        allow_origins=allowed_origins if not settings.DEBUG else [],
+        allow_origin_regex=r"https?://.*" if settings.DEBUG else None,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
         allow_headers=["Content-Type", "Authorization", "X-Requested-With"],
@@ -48,7 +51,7 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
 
 
 class IpRateLimitMiddleware(BaseHTTPMiddleware):
-    """IP 全局滑动窗口限流（ZSet Lua 原子计数），Redis 异常时放行。"""
+    """IP 全局滑动窗口限流（ZSet Lua 原子计数），Redis 异常时放行"""
 
     async def dispatch(self, request: Request, call_next):
         if not settings.RATE_LIMIT_ENABLED:
@@ -59,7 +62,7 @@ class IpRateLimitMiddleware(BaseHTTPMiddleware):
             or request.headers.get("x-real-ip", "").strip()
             or (request.client.host if request.client else "unknown")
         )
-        key = f"rate_limit:ip:{client_ip}"
+        key = f"{REDIS_RATE_LIMIT_PREFIX}ip:{client_ip}"
         limit = settings.RATE_LIMIT_IP_LIMIT
         window = settings.RATE_LIMIT_IP_WINDOW
         try:

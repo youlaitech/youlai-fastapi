@@ -1,8 +1,6 @@
-"""代码生成 Pydantic Schemas。"""
+"""代码生成 Pydantic Schemas"""
 
 from pydantic import BaseModel, Field
-
-
 
 
 class TableQuery(BaseModel):
@@ -67,6 +65,8 @@ class GenConfigVO(BaseModel):
     page_type: str | None = Field(default=None, alias="pageType")
     remove_table_prefix: str | None = Field(default=None, alias="removeTablePrefix")
     field_configs: list[FieldConfigVO] = Field(default_factory=list, alias="fieldConfigs")
+    backend_app_name: str | None = Field(default=None, alias="backendAppName")
+    frontend_app_name: str | None = Field(default=None, alias="frontendAppName")
 
     model_config = {"populate_by_name": True}
 
@@ -120,5 +120,7 @@ class GenConfigForm(BaseModel):
     page_type: str | None = Field(default=None, alias="pageType")
     remove_table_prefix: str | None = Field(default=None, alias="removeTablePrefix")
     field_configs: list[FieldConfigForm] | None = Field(default=None, alias="fieldConfigs")
+    backend_app_name: str | None = Field(default=None, alias="backendAppName")
+    frontend_app_name: str | None = Field(default=None, alias="frontendAppName")
 
     model_config = {"populate_by_name": True}

@@ -1,10 +1,11 @@
-"""角色域常量。"""
+"""角色域常量"""
 
 from enum import IntEnum
 
 
 class DataScopeEnum(IntEnum):
-    """数据权限范围枚举。"""
+    """数据权限范围枚举"""
+
     ALL = 1
     DEPT_AND_CHILD = 2
     DEPT = 3

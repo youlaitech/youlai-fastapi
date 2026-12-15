@@ -1,4 +1,4 @@
-"""认证模块 Schema。"""
+"""认证模块 Schema"""
 
 from pydantic import BaseModel, Field
 
@@ -6,7 +6,8 @@ from app.serializers import BigId
 
 
 class LoginForm(BaseModel):
-    """账号密码登录表单。"""
+    """账号密码登录表单"""
+
     username: str = Field(..., min_length=1, max_length=64, description="用户名")
     password: str = Field(..., min_length=1, max_length=100, description="密码")
     captchaId: str | None = Field(default=None, description="验证码ID")
@@ -14,18 +15,21 @@ class LoginForm(BaseModel):
 
 
 class SmsLoginForm(BaseModel):
-    """短信验证码登录表单。"""
+    """短信验证码登录表单"""
+
     mobile: str = Field(..., pattern=r"^1[3-9]\d{9}$", description="手机号")
     smsCode: str = Field(..., min_length=4, max_length=6, description="短信验证码")
 
 
 class RefreshTokenForm(BaseModel):
-    """刷新令牌表单。"""
+    """刷新令牌表单"""
+
     refreshToken: str = Field(..., description="刷新令牌")
 
 
 class LoginResult(BaseModel):
-    """登录返回。"""
+    """登录返回"""
+
     accessToken: str = ""
     refreshToken: str = ""
     tokenType: str = "Bearer"
@@ -33,7 +37,8 @@ class LoginResult(BaseModel):
 
 
 class UserInfoVO(BaseModel):
-    """当前用户信息 VO — 前端 /api/v1/users/me 返回。"""
+    """当前用户信息 VO — 前端 /api/v1/users/me 返回"""
+
     userId: BigId | None = None
     username: str = ""
     nickname: str = ""
@@ -44,7 +49,8 @@ class UserInfoVO(BaseModel):
 
 
 class SecurityUser(BaseModel):
-    """登录时从 DB 查出的用户安全数据。"""
+    """登录时从 DB 查出的用户安全数据"""
+
     userId: int | None = Field(default=None, description="用户ID")
     username: str | None = Field(default=None, description="用户名")
     password: str | None = Field(default=None, description="密码")
@@ -59,7 +65,8 @@ class SecurityUser(BaseModel):
 
 
 class SysUserDetails(BaseModel):
-    """认证后的用户详情，缓存到 JWT payload 中。"""
+    """认证后的用户详情，缓存到 JWT payload 中"""
+
     userId: int | None = None
     username: str | None = None
     password: str | None = None
@@ -71,7 +78,7 @@ class SysUserDetails(BaseModel):
 
     @staticmethod
     def from_security_user(user: SecurityUser, is_root: bool = False) -> "SysUserDetails":
-        """从 SecurityUser 构造。"""
+        """从 SecurityUser 构造"""
         return SysUserDetails(
             userId=user.userId,
             username=user.username,
@@ -85,7 +92,8 @@ class SysUserDetails(BaseModel):
 
 
 class AuthenticationToken(BaseModel):
-    """认证令牌。"""
+    """认证令牌"""
+
     accessToken: str = ""
     refreshToken: str = ""
     tokenType: str = "Bearer"
@@ -93,6 +101,7 @@ class AuthenticationToken(BaseModel):
 
 
 class CaptchaResult(BaseModel):
-    """验证码返回。"""
+    """验证码返回"""
+
     captchaId: str = Field(description="验证码ID")
     captchaBase64: str = Field(description="base64 编码的验证码图片")

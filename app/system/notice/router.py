@@ -1,27 +1,26 @@
-"""通知公告。"""
+"""通知公告"""
+
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from loguru import logger
 
-from app.serializers import BigId
-
-from app.pagination import PageResult
+from app.auth.schemas import SysUserDetails
 from app.database import get_db
 from app.dependencies import get_current_user, require_perm
 from app.exceptions import BusinessException
+from app.pagination import PageResult
 from app.response import Result, ResultCode
-from datetime import datetime
-
-from app.auth.schemas import SysUserDetails
-from app.tool.realtime.manager import broadcast, get_online_users, send_to_user
-from app.tool.realtime.topics import NOTICE_CHANGED, TOPIC_NOTICE
+from app.serializers import BigId
+from app.system.log.constants import ActionTypeEnum, LogModuleEnum
+from app.system.log.operation_log import operation_log
 from app.system.notice.models import SysNotice, SysUserNotice
 from app.system.user.models import SysUser
-from app.system.log.operation_log import operation_log
-from app.system.log.constants import ActionTypeEnum, LogModuleEnum
+from app.tool.realtime.manager import broadcast, get_online_users, send_to_user
+from app.tool.realtime.topics import NOTICE_CHANGED, TOPIC_NOTICE
+from app.utils import parse_date_range
 
 router = APIRouter(prefix="/api/v1/notices", tags=["通知公告"])
 
@@ -31,17 +30,19 @@ class NoticeQuery(BaseModel):
     pageSize: int = Field(default=10, ge=1, le=100)
     title: str | None = None
     publishStatus: int | None = None
+    publishTime: list[str] | None = None
+    userId: int | None = None
+    isRead: int | None = None
 
 
 class NoticeForm(BaseModel):
+    id: BigId | None = None
     title: str = Field(..., max_length=50)
     content: str = Field(...)
     type: int
     level: str = Field(max_length=5)
     targetType: int = Field(...)
     targetUserIds: list | str | None = Field(default=None)
-    publishStatus: int = Field(default=0)
-    status: int | None = Field(default=None)
 
 
 class NoticeVO(BaseModel):
@@ -71,6 +72,7 @@ class UserNoticeVO(BaseModel):
     content: str = ""
     type: int = 1
     level: str | None = None
+    publisherName: str | None = None
     publishTime: str | None = None
     isRead: int = 0
     readTime: str | None = None
@@ -88,18 +90,27 @@ class NoticeService:
             conditions.append(SysNotice.title.ilike(f"%{query.title}%"))
         if query.publishStatus is not None:
             conditions.append(SysNotice.publish_status == query.publishStatus)
+        start_time, end_time = parse_date_range(query.publishTime)
+        if start_time is not None:
+            conditions.append(SysNotice.publish_time >= start_time)
+        if end_time is not None:
+            conditions.append(SysNotice.publish_time <= end_time)
 
         base = select(SysNotice).where(*conditions)
         total = (await self.db.execute(select(func.count()).select_from(base.subquery()))).scalar() or 0
         offset = (query.pageNum - 1) * query.pageSize
         rows = await self.db.execute(
-            select(SysNotice).where(*conditions).order_by(SysNotice.create_time.desc()).offset(offset).limit(query.pageSize)
+            select(SysNotice)
+            .where(*conditions)
+            .order_by(SysNotice.publish_time.desc(), SysNotice.create_time.desc())
+            .offset(offset)
+            .limit(query.pageSize)
         )
         vo_list = [NoticeVO.model_validate(r, from_attributes=True) for r in rows.scalars().all()]
         return PageResult(records=vo_list, total=total, pageNum=query.pageNum, pageSize=query.pageSize)
 
     async def get_by_id(self, notice_id: int, user_id: int | None = None) -> NoticeVO:
-        """通知详情。登录用户查看时同步标记为已读。"""
+        """通知详情，登录用户查看时同步标记为已读"""
         obj = await self.db.get(SysNotice, notice_id)
         if obj is None:
             raise BusinessException(code=ResultCode.DATA_NOT_FOUND, msg="通知不存在")
@@ -116,7 +127,7 @@ class NoticeService:
         return NoticeVO.model_validate(obj, from_attributes=True)
 
     async def get_preview(self, notice_id: int) -> NoticeDetailVO:
-        """管理端预览通知，不修改阅读状态。"""
+        """管理端预览通知，不修改阅读状态"""
         stmt = select(SysNotice).where(SysNotice.id == notice_id, SysNotice.is_deleted == 0)
         notice = (await self.db.execute(stmt)).scalar_one_or_none()
         if notice is None:
@@ -127,20 +138,26 @@ class NoticeService:
             detail.publisherName = (publisher.nickname or publisher.username) if publisher else None
         return detail
 
+    @staticmethod
+    def _join_target_user_ids(target_user_ids: list | str | None) -> str | None:
+        """把目标用户 ID 列表或字符串转为逗号分隔字符串"""
+        if isinstance(target_user_ids, list):
+            return ",".join(str(item) for item in target_user_ids)
+        if target_user_ids is not None:
+            return str(target_user_ids)
+        return None
+
     async def create(self, form: NoticeForm, create_by: int) -> NoticeVO:
-        target_ids = form.targetUserIds
-        if isinstance(target_ids, list):
-            target_ids = ",".join(str(x) for x in target_ids)
-        elif target_ids is not None:
-            target_ids = str(target_ids)
+        if form.targetType == 2 and not form.targetUserIds:
+            raise BusinessException(code=ResultCode.PARAM_VALID_FAIL, msg="推送指定用户不能为空")
         obj = SysNotice(
             title=form.title,
             content=form.content,
             type=form.type,
             level=form.level,
             target_type=form.targetType,
-            target_user_ids=target_ids,
-            publish_status=form.status if form.status is not None else form.publishStatus,
+            target_user_ids=self._join_target_user_ids(form.targetUserIds),
+            publish_status=0,
             create_by=create_by,
         )
         self.db.add(obj)
@@ -151,18 +168,14 @@ class NoticeService:
         obj = await self.db.get(SysNotice, notice_id)
         if obj is None:
             raise BusinessException(code=ResultCode.DATA_NOT_FOUND, msg="通知不存在")
-        target_ids = form.targetUserIds
-        if isinstance(target_ids, list):
-            target_ids = ",".join(str(x) for x in target_ids)
-        elif target_ids is not None:
-            target_ids = str(target_ids)
+        if form.targetType == 2 and not form.targetUserIds:
+            raise BusinessException(code=ResultCode.PARAM_VALID_FAIL, msg="推送指定用户不能为空")
         obj.title = form.title
         obj.content = form.content
         obj.type = form.type
         obj.level = form.level
         obj.target_type = form.targetType
-        obj.target_user_ids = target_ids
-        obj.publish_status = form.status if form.status is not None else form.publishStatus
+        obj.target_user_ids = self._join_target_user_ids(form.targetUserIds)
         obj.update_by = update_by
         await self.db.flush()
         return NoticeVO.model_validate(obj, from_attributes=True)
@@ -174,7 +187,7 @@ class NoticeService:
         return NoticeForm.model_validate(obj, from_attributes=True)
 
     async def publish(self, notice_id: int, publisher_id: int) -> tuple[dict, list[tuple[int, str]]]:
-        """发布通知：写未读记录，返回推送用的通知体与目标用户(id,username)列表。"""
+        """发布通知：写未读记录，返回推送用的通知体与目标用户(id,username)列表"""
         obj = await self.db.get(SysNotice, notice_id)
         if obj is None:
             raise BusinessException(code=ResultCode.DATA_NOT_FOUND, msg="通知不存在")
@@ -198,10 +211,7 @@ class NoticeService:
 
         # 批量写入未读记录
         if target_users:
-            self.db.add_all([
-                SysUserNotice(notice_id=notice_id, user_id=uid, is_read=0)
-                for uid, _ in target_users
-            ])
+            self.db.add_all([SysUserNotice(notice_id=notice_id, user_id=uid, is_read=0) for uid, _ in target_users])
 
         obj.publish_status = 1
         obj.publish_time = datetime.now()
@@ -217,7 +227,7 @@ class NoticeService:
         return notice_vo, target_users
 
     async def revoke(self, notice_id: int) -> int:
-        """撤回通知：置撤回状态、删除未读记录，返回通知 ID。"""
+        """撤回通知：置撤回状态、删除未读记录，返回通知 ID"""
         obj = await self.db.get(SysNotice, notice_id)
         if obj is None:
             raise BusinessException(code=ResultCode.DATA_NOT_FOUND, msg="通知不存在")
@@ -241,42 +251,54 @@ class NoticeService:
         await self.db.flush()
 
     async def get_my_page(self, query: NoticeQuery, user_id: int) -> PageResult:
-        # 已发布且未删除的通知
-        base = (
-            select(SysNotice, SysUserNotice.is_read, SysUserNotice.read_time)
-            .join(SysUserNotice, SysUserNotice.notice_id == SysNotice.id, isouter=True)
-            .where(SysNotice.is_deleted == 0, SysNotice.publish_status == 1)
+        """查询当前用户已发布的通知分页，支持标题与已读状态筛选"""
+        conditions = [
+            SysNotice.is_deleted == 0,
+            SysNotice.publish_status == 1,
+            SysUserNotice.user_id == user_id,
+            SysUserNotice.is_deleted == 0,
+        ]
+        if query.title:
+            conditions.append(SysNotice.title.ilike(f"%{query.title}%"))
+        if query.isRead is not None:
+            conditions.append(SysUserNotice.is_read == query.isRead)
+        stmt = (
+            select(SysNotice, SysUserNotice.is_read, SysUserNotice.read_time, SysUser.nickname)
+            .join(SysUserNotice, SysUserNotice.notice_id == SysNotice.id)
+            .join(SysUser, SysUser.id == SysNotice.publisher_id, isouter=True)
+            .where(*conditions)
         )
-        total = (await self.db.execute(select(func.count()).select_from(base.subquery()))).scalar() or 0
+        total = (await self.db.execute(select(func.count()).select_from(stmt.subquery()))).scalar() or 0
         offset = (query.pageNum - 1) * query.pageSize
         rows = await self.db.execute(
-            base.order_by(SysNotice.create_time.desc()).offset(offset).limit(query.pageSize)
+            stmt.order_by(SysNotice.publish_time.desc(), SysNotice.create_time.desc())
+            .offset(offset)
+            .limit(query.pageSize)
         )
         vo_list = []
-        for notice, is_read, read_time in rows:
-            vo_list.append(UserNoticeVO(
-                id=notice.id,
-                title=notice.title,
-                content=notice.content,
-                type=notice.type,
-                level=notice.level,
-                publishTime=str(notice.publish_time) if notice.publish_time else None,
-                isRead=is_read or 0,
-                readTime=str(read_time) if read_time else None,
-                createTime=str(notice.create_time) if notice.create_time else None,
-            ))
+        for notice, is_read, read_time, publisher_name in rows.all():
+            vo_list.append(
+                UserNoticeVO(
+                    id=notice.id,
+                    title=notice.title,
+                    content=notice.content,
+                    type=notice.type,
+                    level=notice.level,
+                    publisherName=publisher_name,
+                    publishTime=str(notice.publish_time) if notice.publish_time else None,
+                    isRead=is_read or 0,
+                    readTime=str(read_time) if read_time else None,
+                    createTime=str(notice.create_time) if notice.create_time else None,
+                )
+            )
         return PageResult(records=vo_list, total=total, pageNum=query.pageNum, pageSize=query.pageSize)
 
     async def delete(self, ids: str) -> int:
-        """批量软删通知，返回实际删除条数。"""
+        """批量软删通知，返回实际删除条数"""
         id_list = [int(x) for x in str(ids or "").split(",") if x.strip().isdigit()]
         if not id_list:
             raise BusinessException(code=ResultCode.PARAM_VALID_FAIL, msg="删除的通知公告数据为空")
-        stmt = (
-            update(SysNotice)
-            .where(SysNotice.id.in_(id_list), SysNotice.is_deleted == 0)
-            .values(is_deleted=1)
-        )
+        stmt = update(SysNotice).where(SysNotice.id.in_(id_list), SysNotice.is_deleted == 0).values(is_deleted=1)
         return (await self.db.execute(stmt)).rowcount
 
 
@@ -286,9 +308,20 @@ async def get_notices(
     pageSize: int = Query(default=10, ge=1, le=100),
     title: str | None = None,
     publishStatus: int | None = None,
+    publishTime: list[str] | None = Query(default=None),
+    userId: int | None = None,
+    isRead: int | None = None,
     db: AsyncSession = Depends(get_db),
 ):
-    q = NoticeQuery(pageNum=pageNum, pageSize=pageSize, title=title, publishStatus=publishStatus)
+    q = NoticeQuery(
+        pageNum=pageNum,
+        pageSize=pageSize,
+        title=title,
+        publishStatus=publishStatus,
+        publishTime=publishTime,
+        userId=userId,
+        isRead=isRead,
+    )
     return Result(data=await NoticeService(db).get_page(q))
 
 
@@ -296,20 +329,24 @@ async def get_notices(
 async def get_my_notices(
     pageNum: int = Query(default=1, ge=1),
     pageSize: int = Query(default=10, ge=1, le=100),
+    title: str | None = None,
+    publishStatus: int | None = None,
+    publishTime: list[str] | None = Query(default=None),
+    userId: int | None = None,
+    isRead: int | None = None,
     user: SysUserDetails = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    q = NoticeQuery(pageNum=pageNum, pageSize=pageSize)
+    q = NoticeQuery(
+        pageNum=pageNum,
+        pageSize=pageSize,
+        title=title,
+        publishStatus=publishStatus,
+        publishTime=publishTime,
+        userId=userId,
+        isRead=isRead,
+    )
     return Result(data=await NoticeService(db).get_my_page(q, user.userId))
-
-
-@router.get("/{notice_id}", summary="通知详情")
-async def get_notice(
-    notice_id: int,
-    user: SysUserDetails = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    return Result(data=await NoticeService(db).get_by_id(notice_id, user.userId))
 
 
 @router.get("/{notice_id}/preview", summary="管理端预览通知", dependencies=[Depends(require_perm("sys:notice:list"))])

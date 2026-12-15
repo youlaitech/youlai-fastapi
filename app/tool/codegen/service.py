@@ -1,4 +1,4 @@
-"""代码生成服务 — 元数据查询 + Jinja2 渲染 + 配置持久化 + zip 打包。"""
+"""代码生成服务 — 元数据查询 + Jinja2 渲染 + 配置持久化 + zip 打包"""
 
 import io
 import json
@@ -7,7 +7,8 @@ from datetime import datetime
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, TemplateError
-from sqlalchemy import text, select, delete as sa_delete
+from sqlalchemy import delete as sa_delete
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import chat_json, load_prompt
@@ -39,8 +40,18 @@ _MIXIN_COLUMNS = ("id", "create_time", "update_time", "is_deleted")
 
 # sqlalchemy 允许的列类型导入白名单，未知类型统一回落 String
 _SA_TYPES = (
-    "String", "Integer", "SmallInteger", "BigInteger", "Text", "Boolean",
-    "DateTime", "Date", "Float", "Numeric", "JSON", "Uuid",
+    "String",
+    "Integer",
+    "SmallInteger",
+    "BigInteger",
+    "Text",
+    "Boolean",
+    "DateTime",
+    "Date",
+    "Float",
+    "Numeric",
+    "JSON",
+    "Uuid",
 )
 
 # 可绑定到 HTTP 查询参数的标量类型（dict/list 不能作为 Query 参数）
@@ -48,7 +59,7 @@ _QUERYABLE_PY_TYPES = ("str", "int", "float", "Decimal", "bool", "date", "dateti
 
 
 def build_ai_user_prompt(config: GenConfigVO, requirement: str | None) -> str:
-    """构造用户提示词，附带表结构与字段清单。"""
+    """构造用户提示词，附带表结构与字段清单"""
     columns = [
         {
             "columnName": field.column_name,
@@ -70,7 +81,7 @@ def build_ai_user_prompt(config: GenConfigVO, requirement: str | None) -> str:
 
 
 def apply_ai_field_configs(fields: list[FieldConfigVO], ai_fields) -> None:
-    """按列名匹配回填字段配置。"""
+    """按列名匹配回填字段配置"""
     if not fields or not isinstance(ai_fields, list):
         return
 
@@ -115,7 +126,7 @@ def apply_ai_field_configs(fields: list[FieldConfigVO], ai_fields) -> None:
 
 
 def form_type_value(name: str) -> int | None:
-    """表单类型枚举名转存储值。"""
+    """表单类型枚举名转存储值"""
     values = {
         "INPUT": 1,
         "SELECT": 2,
@@ -132,7 +143,7 @@ def form_type_value(name: str) -> int | None:
 
 
 def query_type_value(name: str) -> int | None:
-    """查询类型枚举名转存储值。"""
+    """查询类型枚举名转存储值"""
     values = {
         "EQ": 1,
         "LIKE": 2,
@@ -147,48 +158,106 @@ def query_type_value(name: str) -> int | None:
     }
     return values.get(name.strip().upper())
 
+
 # MySQL → Python 类型 / SQLAlchemy 类型 / TypeScript 类型
 
 _PY_TYPE: dict[str, str] = {
-    "tinyint": "int", "smallint": "int", "mediumint": "int",
-    "int": "int", "integer": "int", "bigint": "int", "year": "int",
-    "float": "float", "double": "float", "real": "float",
-    "decimal": "Decimal", "numeric": "Decimal",
-    "bit": "bool", "bool": "bool", "boolean": "bool",
-    "varchar": "str", "char": "str",
-    "text": "str", "tinytext": "str", "mediumtext": "str", "longtext": "str",
+    "tinyint": "int",
+    "smallint": "int",
+    "mediumint": "int",
+    "int": "int",
+    "integer": "int",
+    "bigint": "int",
+    "year": "int",
+    "float": "float",
+    "double": "float",
+    "real": "float",
+    "decimal": "Decimal",
+    "numeric": "Decimal",
+    "bit": "bool",
+    "bool": "bool",
+    "boolean": "bool",
+    "varchar": "str",
+    "char": "str",
+    "text": "str",
+    "tinytext": "str",
+    "mediumtext": "str",
+    "longtext": "str",
     "json": "dict",
-    "datetime": "datetime", "timestamp": "datetime",
-    "date": "date", "time": "time",
+    "datetime": "datetime",
+    "timestamp": "datetime",
+    "date": "date",
+    "time": "time",
 }
 
 _SA_COLUMN: dict[str, str] = {
-    "tinyint": "SmallInteger", "smallint": "SmallInteger", "mediumint": "Integer",
-    "int": "Integer", "integer": "Integer", "bigint": "BigInteger",
-    "float": "Float", "double": "Float", "real": "Float",
-    "numeric": "Numeric(18,2)", "decimal": "Numeric(18,2)",
-    "bit": "Boolean", "bool": "Boolean", "boolean": "Boolean",
-    "varchar": "String(255)", "char": "String(1)",
-    "text": "Text", "tinytext": "Text", "mediumtext": "Text", "longtext": "Text",
+    "tinyint": "SmallInteger",
+    "smallint": "SmallInteger",
+    "mediumint": "Integer",
+    "int": "Integer",
+    "integer": "Integer",
+    "bigint": "BigInteger",
+    "float": "Float",
+    "double": "Float",
+    "real": "Float",
+    "numeric": "Numeric(18,2)",
+    "decimal": "Numeric(18,2)",
+    "bit": "Boolean",
+    "bool": "Boolean",
+    "boolean": "Boolean",
+    "varchar": "String(255)",
+    "char": "String(1)",
+    "text": "Text",
+    "tinytext": "Text",
+    "mediumtext": "Text",
+    "longtext": "Text",
     "json": "JSON",
-    "timestamp": "DateTime", "datetime": "DateTime",
-    "date": "Date", "time": "Time", "year": "SmallInteger",
+    "timestamp": "DateTime",
+    "datetime": "DateTime",
+    "date": "Date",
+    "time": "Time",
+    "year": "SmallInteger",
 }
 
 _TS_TYPE: dict[str, str] = {
-    "int": "number", "float": "number",
+    "int": "number",
+    "float": "number",
     "Decimal": "number",
     "bool": "boolean",
-    "str": "string", "dict": "any",
-    "datetime": "string", "date": "string", "time": "string",
+    "str": "string",
+    "dict": "any",
+    "datetime": "string",
+    "date": "string",
+    "time": "string",
 }
 
-_FORM_TYPE = {"INPUT": 1, "SELECT": 2, "RADIO": 3, "CHECK_BOX": 4, "INPUT_NUMBER": 5,
-              "SWITCH": 6, "TEXT_AREA": 7, "DATE": 8, "DATE_TIME": 9, "HIDDEN": 10}
+_FORM_TYPE = {
+    "INPUT": 1,
+    "SELECT": 2,
+    "RADIO": 3,
+    "CHECK_BOX": 4,
+    "INPUT_NUMBER": 5,
+    "SWITCH": 6,
+    "TEXT_AREA": 7,
+    "DATE": 8,
+    "DATE_TIME": 9,
+    "HIDDEN": 10,
+}
 _FORM_TYPE_REV = {v: k for k, v in _FORM_TYPE.items()}
 
-_QUERY_TYPE = {"EQ": 1, "LIKE": 2, "IN": 3, "BETWEEN": 4, "GT": 5, "GE": 6, "LT": 7, "LE": 8,
-               "NE": 9, "LIKE_LEFT": 10, "LIKE_RIGHT": 11}
+_QUERY_TYPE = {
+    "EQ": 1,
+    "LIKE": 2,
+    "IN": 3,
+    "BETWEEN": 4,
+    "GT": 5,
+    "GE": 6,
+    "LT": 7,
+    "LE": 8,
+    "NE": 9,
+    "LIKE_LEFT": 10,
+    "LIKE_RIGHT": 11,
+}
 _QUERY_TYPE_REV = {v: k for k, v in _QUERY_TYPE.items()}
 
 
@@ -221,31 +290,31 @@ def lower_first(s: str) -> str:
 
 
 def camel_case(s: str) -> str:
-    """snake_case / kebab-case / PascalCase → camelCase，如 create_time → createTime。"""
+    """snake_case / kebab-case / PascalCase → camelCase，如 create_time → createTime"""
     words = [w for w in s.replace("-", "_").split("_") if w]
     return lower_first("".join(w[:1].upper() + w[1:] for w in words))
 
 
 def constant_case(s: str) -> str:
-    """PascalCase / snake_case → SCREAMING_SNAKE_CASE，用于接口地址常量命名。"""
+    """PascalCase / snake_case → SCREAMING_SNAKE_CASE，用于接口地址常量命名"""
     return kebab_case(s).replace("-", "_").upper()
 
 
 def trim_table_prefix(table_name: str, remove_prefix: str) -> str:
-    """去掉表前缀，避免 sys_article 推导出 SysArticle 这类把模块名重复进实体名的结果。"""
+    """去掉表前缀，避免 sys_article 推导出 SysArticle 这类把模块名重复进实体名的结果"""
     if remove_prefix and table_name.startswith(remove_prefix):
-        return table_name[len(remove_prefix):]
+        return table_name[len(remove_prefix) :]
     return table_name
 
 
 def resolve_perm_prefix(module_name: str, entity_name: str) -> str:
-    """权限标识前缀（如 sys:article）：后端守卫、前端 v-hasPerm、菜单按钮权限共用同一个值。"""
+    """权限标识前缀（如 sys:article）：后端守卫、前端 v-hasPerm、菜单按钮权限共用同一个值"""
     namespace = _PERMISSION_NAMESPACES.get(module_name, module_name)
     return f"{namespace}:{kebab_case(entity_name)}"
 
 
 def type_import_lines(py_types: set[str]) -> list[str]:
-    """按用到的 Python 类型生成标准库导入行，避免生成无用 import。"""
+    """按用到的 Python 类型生成标准库导入行，避免生成无用 import"""
     datetime_types = [t for t in ("date", "datetime", "time") if t in py_types]
     lines = []
     if "Decimal" in py_types:
@@ -257,8 +326,9 @@ def type_import_lines(py_types: set[str]) -> list[str]:
 
 # Jinja2 环境
 
+
 def _jinja_env() -> Environment:
-    """前端模板使用 [[ ]] 分隔符避免 Vue {{ }} 冲突。"""
+    """前端模板使用 [[ ]] 分隔符避免 Vue {{ }} 冲突"""
     env = Environment(
         loader=FileSystemLoader(str(_TEMPLATE_DIR)),
         variable_start_string="[[",
@@ -271,16 +341,19 @@ def _jinja_env() -> Environment:
 
 # 服务
 
-class CodegenService:
 
+class CodegenService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
     # 表列表
 
     async def get_table_page(self, query: TableQuery) -> dict:
-        where = ["t.TABLE_SCHEMA = DATABASE()", "t.TABLE_TYPE = 'BASE TABLE'",
-                 "t.TABLE_NAME NOT IN ('gen_table', 'gen_table_column', 'flyway_schema_history')"]
+        where = [
+            "t.TABLE_SCHEMA = DATABASE()",
+            "t.TABLE_TYPE = 'BASE TABLE'",
+            "t.TABLE_NAME NOT IN ('gen_table', 'gen_table_column', 'flyway_schema_history')",
+        ]
         params: dict = {"limit": query.page_size, "offset": (query.page_num - 1) * query.page_size}
 
         if query.keywords:
@@ -326,14 +399,16 @@ class CodegenService:
         rows = await self.db.execute(text(sql), {"tn": table_name})
         cols = []
         for r in rows:
-            cols.append({
-                "name": r.column_name,
-                "udt": r.data_type,
-                "data_type": r.data_type,
-                "is_nullable": (r.is_nullable or "").upper() == "YES",
-                "comment": r.column_comment or "",
-                "is_pk": r.column_key == "PRI",
-            })
+            cols.append(
+                {
+                    "name": r.column_name,
+                    "udt": r.data_type,
+                    "data_type": r.data_type,
+                    "is_nullable": (r.is_nullable or "").upper() == "YES",
+                    "comment": r.column_comment or "",
+                    "is_pk": r.column_key == "PRI",
+                }
+            )
         if not cols:
             raise BusinessException(code=ResultCode.USER_REQUEST_PARAMETER_ERROR, msg=f"表 {table_name} 不存在或无字段")
         return cols
@@ -346,8 +421,7 @@ class CodegenService:
         sa = db_to_sa(col["udt"])
 
         is_non_sys = col["name"] not in _MIXIN_COLUMNS
-        field_name = (saved_col.field_name if saved_col and saved_col.field_name
-                      else camel_case(col["name"]))
+        field_name = saved_col.field_name if saved_col and saved_col.field_name else camel_case(col["name"])
         field_type = (saved_col.field_type or py_type) if saved_col else py_type
 
         # 默认表单类型按列名推断，field_name 已是驼峰（create_time → createTime）
@@ -452,9 +526,17 @@ class CodegenService:
             ctx["entity_kebab_plural"] = pluralize_kebab(gt.entity_name)
             ctx["entity_upper_snake"] = constant_case(gt.entity_name)
             ctx["permission_prefix"] = resolve_perm_prefix(ctx["module_name"], ctx["entity_name"])
-            rows = (await self.db.execute(
-                select(GenTableColumn).where(GenTableColumn.table_id == gt.id).order_by(GenTableColumn.field_sort)
-            )).scalars().all()
+            rows = (
+                (
+                    await self.db.execute(
+                        select(GenTableColumn)
+                        .where(GenTableColumn.table_id == gt.id)
+                        .order_by(GenTableColumn.field_sort)
+                    )
+                )
+                .scalars()
+                .all()
+            )
             saved_cols = {sc.column_name: sc for sc in rows if sc.column_name}
 
         for col in raw_cols:
@@ -468,15 +550,13 @@ class CodegenService:
                 ctx["sa_imports"].add(sa_name if sa_name in _SA_TYPES else "String")
 
         ctx["sa_imports"] = sorted(ctx["sa_imports"])
-        ctx["model_import_lines"] = type_import_lines({
-            m["py_type"] for m in ctx["columns"] if not m["is_pk"] and not m["inherited_by_mixin"]
-        })
-        ctx["schema_import_lines"] = type_import_lines({
-            m["py_type"] for m in ctx["columns"] if not m["is_pk"] or m["is_show_in_query"]
-        })
-        ctx["router_import_lines"] = type_import_lines({
-            m["py_type"] for m in ctx["columns"] if m["is_show_in_query"]
-        })
+        ctx["model_import_lines"] = type_import_lines(
+            {m["py_type"] for m in ctx["columns"] if not m["is_pk"] and not m["inherited_by_mixin"]}
+        )
+        ctx["schema_import_lines"] = type_import_lines(
+            {m["py_type"] for m in ctx["columns"] if not m["is_pk"] or m["is_show_in_query"]}
+        )
+        ctx["router_import_lines"] = type_import_lines({m["py_type"] for m in ctx["columns"] if m["is_show_in_query"]})
         return ctx
 
     # 配置 CRUD
@@ -487,35 +567,45 @@ class CodegenService:
 
         saved_cols: dict[str, GenTableColumn] = {}
         if gt:
-            rows = (await self.db.execute(
-                select(GenTableColumn).where(GenTableColumn.table_id == gt.id).order_by(GenTableColumn.field_sort)
-            )).scalars().all()
+            rows = (
+                (
+                    await self.db.execute(
+                        select(GenTableColumn)
+                        .where(GenTableColumn.table_id == gt.id)
+                        .order_by(GenTableColumn.field_sort)
+                    )
+                )
+                .scalars()
+                .all()
+            )
             saved_cols = {sc.column_name: sc for sc in rows if sc.column_name}
 
         field_configs = []
         for col in raw_cols:
             sc = saved_cols.get(col["name"])
             meta = self._build_field_meta(col, sc)
-            field_configs.append(FieldConfigVO(
-                columnName=meta["column_name"],
-                columnType=col["udt"],
-                columnComment=meta["field_comment"],
-                isNullable="YES" if col["is_nullable"] else "NO",
-                is_pk=meta["is_pk"],
-                column_key="PRI" if meta["is_pk"] else "",
-                fieldName=meta["field_name"],
-                fieldType=meta["field_type"],
-                tsType=meta["ts_type"],
-                isShowInList=1 if meta["is_show_in_list"] else 0,
-                isShowInForm=1 if meta["is_show_in_form"] else 0,
-                isShowInQuery=1 if meta["is_show_in_query"] else 0,
-                isRequired=1 if meta["is_required"] else 0,
-                formType=_FORM_TYPE.get(meta["form_type_name"], 0),
-                queryType=_QUERY_TYPE.get(meta["query_type_name"], 0),
-                dictType=meta["dict_type"] or None,
-                maxLength=meta["max_length"],
-                fieldSort=sc.field_sort if sc else None,
-            ))
+            field_configs.append(
+                FieldConfigVO(
+                    columnName=meta["column_name"],
+                    columnType=col["udt"],
+                    columnComment=meta["field_comment"],
+                    isNullable="YES" if col["is_nullable"] else "NO",
+                    is_pk=meta["is_pk"],
+                    column_key="PRI" if meta["is_pk"] else "",
+                    fieldName=meta["field_name"],
+                    fieldType=meta["field_type"],
+                    tsType=meta["ts_type"],
+                    isShowInList=1 if meta["is_show_in_list"] else 0,
+                    isShowInForm=1 if meta["is_show_in_form"] else 0,
+                    isShowInQuery=1 if meta["is_show_in_query"] else 0,
+                    isRequired=1 if meta["is_required"] else 0,
+                    formType=_FORM_TYPE.get(meta["form_type_name"], 0),
+                    queryType=_QUERY_TYPE.get(meta["query_type_name"], 0),
+                    dictType=meta["dict_type"] or None,
+                    maxLength=meta["max_length"],
+                    fieldSort=sc.field_sort if sc else None,
+                )
+            )
 
         default_entity = pascal_case(trim_table_prefix(table_name, _DEFAULT_REMOVE_TABLE_PREFIX))
         return GenConfigVO(
@@ -533,7 +623,7 @@ class CodegenService:
         )
 
     async def ai_fill_config(self, table_name: str, requirement: str | None = None) -> GenConfigVO:
-        """用 AI 推断代码生成配置，未推断出的字段沿用原有默认值。"""
+        """用 AI 推断代码生成配置，未推断出的字段沿用原有默认值"""
         config = await self.get_gen_config(table_name)
         content = await chat_json(load_prompt("codegen/system.md"), build_ai_user_prompt(config, requirement))
 
@@ -643,7 +733,8 @@ class CodegenService:
                 content=f["content"],
                 scope=f["scope"],
                 language=f["language"],
-            ) for f in files
+            )
+            for f in files
         ]
 
     async def download_code(self, table_name: str, page_type: str, frontend_type: str) -> bytes:
@@ -695,10 +786,8 @@ class CodegenService:
 
     @staticmethod
     def _render_template(env: Environment, tpl: str, ctx: dict) -> str:
-        """模板缺失或语法错误都立即失败，不返回半套生成代码。"""
+        """模板缺失或语法错误都立即失败，不返回半套生成代码"""
         try:
             return env.get_template(tpl).render(**ctx)
         except TemplateError as e:
-            raise BusinessException(
-                code=ResultCode.SYSTEM_ERROR, msg=f"模板 {tpl} 渲染失败: {e}"
-            ) from e
+            raise BusinessException(code=ResultCode.SYSTEM_ERROR, msg=f"模板 {tpl} 渲染失败: {e}") from e

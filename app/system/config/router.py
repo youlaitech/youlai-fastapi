@@ -1,20 +1,19 @@
-"""系统配置管理。"""
+"""系统配置管理"""
 
 from fastapi import APIRouter, Depends, Query, Request
+from loguru import logger
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.schemas import SysUserDetails
-from app.serializers import BigId
-from loguru import logger
-
-from app.pagination import PageResult
 from app.database import get_db
-from app.redis import get_redis
 from app.dependencies import get_current_user, require_perm
 from app.exceptions import BusinessException
+from app.pagination import PageResult
+from app.redis import get_redis
 from app.response import Result, ResultCode
+from app.serializers import BigId
 from app.system.config.models import SysConfig
 from app.system.log.constants import ActionTypeEnum, LogModuleEnum
 from app.system.log.operation_log import operation_log
@@ -29,6 +28,7 @@ class ConfigQuery(BaseModel):
 
 
 class ConfigForm(BaseModel):
+    id: BigId | None = None
     configName: str = Field(..., max_length=50)
     configKey: str = Field(..., max_length=50)
     configValue: str = Field(..., max_length=100)
@@ -51,7 +51,7 @@ class ConfigService:
         self.db = db
 
     async def get_page(self, query: ConfigQuery) -> PageResult:
-        """分页查询系统配置，支持按名称/键关键字筛选。"""
+        """分页查询系统配置，支持按名称/键关键字筛选"""
         conditions = [SysConfig.is_deleted == 0]
         if query.keywords:
             kw = f"%{query.keywords}%"
@@ -64,28 +64,36 @@ class ConfigService:
         return PageResult(records=vo_list, total=total, pageNum=query.pageNum, pageSize=query.pageSize)
 
     async def get_config_form(self, config_id: int) -> ConfigForm:
-        """获取配置编辑表单数据。"""
+        """获取配置编辑表单数据"""
         obj = await self.db.get(SysConfig, config_id)
         if obj is None:
             raise BusinessException(code=ResultCode.DATA_NOT_FOUND, msg="配置不存在")
         return ConfigForm.model_validate(obj, from_attributes=True)
 
     async def create(self, form: ConfigForm) -> ConfigVO:
-        """创建配置；config_key 重复时返回 B0002。"""
-        exist = await self.db.execute(select(SysConfig.id).where(SysConfig.config_key == form.configKey, SysConfig.is_deleted == 0))
+        """创建配置；config_key 重复时返回 B0002"""
+        exist = await self.db.execute(
+            select(SysConfig.id).where(SysConfig.config_key == form.configKey, SysConfig.is_deleted == 0)
+        )
         if exist.scalar() is not None:
             raise BusinessException(code=ResultCode.DUPLICATE_KEY, msg="配置键已存在")
-        obj = SysConfig(config_name=form.configName, config_key=form.configKey, config_value=form.configValue, remark=form.remark)
+        obj = SysConfig(
+            config_name=form.configName, config_key=form.configKey, config_value=form.configValue, remark=form.remark
+        )
         self.db.add(obj)
         await self.db.flush()
         return ConfigVO.model_validate(obj, from_attributes=True)
 
     async def update(self, config_id: int, form: ConfigForm) -> ConfigVO:
-        """更新配置；config_key 重复时返回 B0002。"""
+        """更新配置；config_key 重复时返回 B0002"""
         obj = await self.db.get(SysConfig, config_id)
         if obj is None:
             raise BusinessException(code=ResultCode.DATA_NOT_FOUND, msg="配置不存在")
-        exist = await self.db.execute(select(SysConfig.id).where(SysConfig.config_key == form.configKey, SysConfig.is_deleted == 0, SysConfig.id != config_id))
+        exist = await self.db.execute(
+            select(SysConfig.id).where(
+                SysConfig.config_key == form.configKey, SysConfig.is_deleted == 0, SysConfig.id != config_id
+            )
+        )
         if exist.scalar() is not None:
             raise BusinessException(code=ResultCode.DUPLICATE_KEY, msg="配置键已存在")
         obj.config_name = form.configName
@@ -96,7 +104,7 @@ class ConfigService:
         return ConfigVO.model_validate(obj, from_attributes=True)
 
     async def delete(self, ids: str) -> int:
-        """批量逻辑删除配置（逗号分隔 id）。"""
+        """批量逻辑删除配置（逗号分隔 id）"""
         id_list = [int(x) for x in ids.split(",") if x.strip()]
         for cid in id_list:
             obj = await self.db.get(SysConfig, cid)
@@ -106,9 +114,11 @@ class ConfigService:
         return len(id_list)
 
     async def refresh_cache(self) -> bool:
-        """将所有启用配置写入 Redis（key=config:{config_key}），供运行时读取。"""
+        """将所有启用配置写入 Redis（key=config:{config_key}），供运行时读取"""
         redis = await get_redis()
-        rows = await self.db.execute(select(SysConfig.config_key, SysConfig.config_value).where(SysConfig.is_deleted == 0))
+        rows = await self.db.execute(
+            select(SysConfig.config_key, SysConfig.config_value).where(SysConfig.is_deleted == 0)
+        )
         async for key, value in rows:
             await redis.set(f"config:{key}", value or "")
         logger.info("Config cache refreshed")
@@ -122,7 +132,9 @@ async def get_configs(
     keywords: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
-    return Result(data=await ConfigService(db).get_page(ConfigQuery(pageNum=pageNum, pageSize=pageSize, keywords=keywords)))
+    return Result(
+        data=await ConfigService(db).get_page(ConfigQuery(pageNum=pageNum, pageSize=pageSize, keywords=keywords))
+    )
 
 
 @router.get("/{config_id}/form", summary="配置表单数据")

@@ -1,7 +1,7 @@
-"""扫码登录。
+"""扫码登录
 
 generate/status/login 公开（不注入 get_current_user）；scan/confirm/cancel 需要 APP 登录态
-（注入 get_current_user 取当前用户 ID），未带令牌时依赖直接抛 A0230。
+（注入 get_current_user 取当前用户 ID），未带令牌时依赖直接抛 A0230
 """
 
 import json
@@ -35,7 +35,7 @@ MIN_REMAIN = 30
 
 
 class QrTicketForm(BaseModel):
-    """扫码登录票据表单，用于 scan/confirm/cancel/login 接口。"""
+    """扫码登录票据表单，用于 scan/confirm/cancel/login 接口"""
 
     ticket: str
 
@@ -45,7 +45,7 @@ def _qr_key(ticket: str) -> str:
 
 
 def _client_ip(request: Request) -> str:
-    """从请求头提取客户端 IP，兼容反向代理：X-Forwarded-For → X-Real-IP → remote addr。"""
+    """从请求头提取客户端 IP，兼容反向代理：X-Forwarded-For → X-Real-IP → remote addr"""
     xff = request.headers.get("x-forwarded-for", "")
     if xff:
         return xff.split(",")[0].strip()
@@ -56,7 +56,7 @@ def _client_ip(request: Request) -> str:
 
 
 def _mask_nickname(nickname: str) -> str:
-    """昵称脱敏：保留首尾字符，中间以 * 填充。"""
+    """昵称脱敏：保留首尾字符，中间以 * 填充"""
     if not nickname:
         return ""
     chars = list(nickname)
@@ -69,7 +69,7 @@ def _mask_nickname(nickname: str) -> str:
 
 
 async def _load(redis, ticket: str):
-    """读取票据上下文；票据为空、不存在或已过期都视为 QR_CODE_NOT_FOUND。"""
+    """读取票据上下文；票据为空、不存在或已过期都视为 QR_CODE_NOT_FOUND"""
     if not ticket:
         return None
     raw = await redis.get(_qr_key(ticket))
@@ -190,9 +190,8 @@ async def cancel(
         raise BusinessException(code=ResultCode.QR_CODE_NOT_FOUND, msg="扫码登录票据不存在或已过期")
     if ctx["status"] not in (STATUS_WAITING, STATUS_SCANNED, STATUS_CONFIRMED):
         raise BusinessException(code=ResultCode.QR_CODE_STATUS_ILLEGAL, msg="扫码登录状态非法")
-    if ctx["status"] != STATUS_WAITING and ctx.get("userId") is not None:
-        if ctx.get("userId") != user.userId:
-            raise BusinessException(code=ResultCode.QR_CODE_USER_MISMATCH, msg="扫码用户与取消用户不一致")
+    if ctx["status"] != STATUS_WAITING and ctx.get("userId") is not None and ctx.get("userId") != user.userId:
+        raise BusinessException(code=ResultCode.QR_CODE_USER_MISMATCH, msg="扫码用户与取消用户不一致")
     ctx["status"] = STATUS_CANCELED
     await _save(redis, ctx, await _refresh_ttl(redis, form.ticket))
     return Result(data=_to_status_vo(ctx, await _remain(redis, form.ticket)))

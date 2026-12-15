@@ -1,4 +1,4 @@
-"""日志域常量。"""
+"""日志域常量"""
 
 from enum import IntEnum
 

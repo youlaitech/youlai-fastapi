@@ -1,4 +1,4 @@
-"""部门管理 Schemas。"""
+"""部门管理 Schemas"""
 
 from pydantic import BaseModel, Field
 
@@ -11,6 +11,7 @@ class DeptQuery(BaseModel):
 
 
 class DeptCreate(BaseModel):
+    id: BigId | None = None
     name: str = Field(..., min_length=1, max_length=100, description="部门名称")
     code: str = Field(..., min_length=1, max_length=100, description="部门编号")
     parentId: BigId = Field(default=0, description="父节点ID")

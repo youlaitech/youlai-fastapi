@@ -1,12 +1,12 @@
-"""管理后台操作日志装饰器。
+"""管理后台操作日志装饰器
 
 贴在路由函数上，自动把本次请求的模块、操作类型、操作人、请求方式、耗时等
-写入 sys_log 表，用于审计谁在何时对哪类资源做了什么操作。
+写入 sys_log 表，用于审计谁在何时对哪类资源做了什么操作
 """
 
 import functools
 import time
-from typing import Callable
+from collections.abc import Callable
 
 from fastapi import Request
 from loguru import logger
@@ -31,10 +31,10 @@ async def write_operation_log(
     operator_name: str = "",
     ip: str = "",
 ) -> None:
-    """写入一条操作日志到 sys_log 表。
+    """写入一条操作日志到 sys_log 表
 
     使用新建的独立数据库会话，不继承调用方的事务，因此即便业务操作回滚，
-    本次审计记录依然保留。
+    本次审计记录依然保留
     """
     async with AsyncSessionLocal() as session:
         try:
@@ -63,11 +63,11 @@ def operation_log(
     action_type: int = ActionTypeEnum.OTHER,
     title: str = "",
 ):
-    """标记一个路由需要记录操作日志。
+    """标记一个路由需要记录操作日志
 
     被装饰的路由函数签名里要带上 request: Request 和经依赖注入的当前用户 user，
     装饰器从这两个参数里取 IP 来源与操作人信息；其余字段由调用处传入的
-    module / action_type / title 决定。
+    module / action_type / title 决定
     """
 
     def decorator(func: Callable):

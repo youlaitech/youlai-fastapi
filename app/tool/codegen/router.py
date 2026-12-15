@@ -1,4 +1,4 @@
-"""代码生成路由。"""
+"""代码生成路由"""
 
 import io
 
@@ -9,7 +9,7 @@ from app.database import get_db
 from app.dependencies import require_perm
 from app.pagination import PageResult
 from app.response import Result
-from app.tool.codegen.schemas import AiFillConfigForm, GenConfigForm, PreviewQuery, TableQuery
+from app.tool.codegen.schemas import AiFillConfigForm, GenConfigForm, TableQuery
 from app.tool.codegen.service import CodegenService
 
 # 代码生成会暴露全库表结构与生成代码，路由统一要求登录
@@ -24,10 +24,14 @@ async def get_table_page(
     db: AsyncSession = Depends(get_db),
 ):
     data = await CodegenService(db).get_table_page(TableQuery(pageNum=pageNum, pageSize=pageSize, keywords=keywords))
-    return Result(data=PageResult(
-        records=data["list"], total=data["total"],
-        pageNum=pageNum, pageSize=pageSize,
-    ))
+    return Result(
+        data=PageResult(
+            records=data["list"],
+            total=data["total"],
+            pageNum=pageNum,
+            pageSize=pageSize,
+        )
+    )
 
 
 @router.get("/{table_name}/config", summary="获取代码生成配置")
@@ -50,10 +54,10 @@ async def delete_gen_config(table_name: str, db: AsyncSession = Depends(get_db))
 @router.post("/{table_name}/ai-config", summary="AI 填充代码生成配置")
 async def ai_fill_config(
     table_name: str,
-    form: AiFillConfigForm | None = None,
+    form: AiFillConfigForm,
     db: AsyncSession = Depends(get_db),
 ):
-    requirement = form.requirement if form else None
+    requirement = form.requirement
     data = await CodegenService(db).ai_fill_config(table_name, requirement)
     return Result(data=data.model_dump(by_alias=True))
 

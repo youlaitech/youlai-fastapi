@@ -1,4 +1,4 @@
-"""系统配置域 ORM 模型。"""
+"""系统配置域 ORM 模型"""
 
 from sqlalchemy import BigInteger, String
 from sqlalchemy.orm import Mapped, mapped_column

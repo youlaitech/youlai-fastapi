@@ -121,7 +121,7 @@
 
 
 
-1. Clone: `git clone https://github.com/youlaitech/youlai-fastapi.git`
+1. Clone: `git clone -b mysql https://github.com/youlaitech/youlai-fastapi.git`
 
 2. Create a virtual environment and install dependencies:
 
@@ -292,11 +292,13 @@ youlai-fastapi/
 | [youlai-think](https://gitee.com/youlaiorg/youlai-think) | ThinkPHP + ThinkORM | PHP |
 | [youlai-aspnet](https://gitee.com/youlaiorg/youlai-aspnet) | ASP.NET Core + EF Core | C# |
 | [youlai-axum](https://gitee.com/youlaiorg/youlai-axum) | Axum + SeaORM | Rust |
+| [youlai-laravel](https://gitee.com/youlaiorg/youlai-laravel) | Laravel + Eloquent | PHP |
 > **youlai-boot** also provides the following variants and branches: [Multi-Tenant](https://gitee.com/youlaiorg/youlai-boot-tenant) · [MyBatis-Flex](https://gitee.com/youlaiorg/youlai-boot-flex) · [Spring Boot 3](https://gitee.com/youlaiorg/youlai-boot/tree/spring-boot-3) · [PostgreSQL](https://gitee.com/youlaiorg/youlai-boot/tree/db-pg) · [Multi-Module](https://gitee.com/youlaiorg/youlai-boot/tree/multi-module)
+> **youlai-fastapi** also provides the following branch: [MySQL](https://gitee.com/youlaiorg/youlai-fastapi/tree/mysql)
 
 >
 
-> The eight backends share the same **RESTful API specification** and **database schema**, so the frontend can switch seamlessly.
+> The nine backends share the same **RESTful API specification** and **database schema**, so the frontend can switch seamlessly.
 
 
 

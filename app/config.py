@@ -1,10 +1,10 @@
-"""应用配置，从 .env 与环境变量读取（pydantic-settings）。"""
+"""应用配置，从 .env 与环境变量读取（pydantic-settings）"""
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """配置项均可用 .env 或环境变量覆盖。"""
+    """配置项均可用 .env 或环境变量覆盖"""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -41,19 +41,10 @@ class Settings(BaseSettings):
     # 自定义域名：配置后文件 URL 走域名，留空则用 endpoint
     S3_CUSTOM_DOMAIN: str = ""
 
-    # 邮件
-    MAIL_USERNAME: str = "your-email@example.com"
-    MAIL_PASSWORD: str = "123456"
-    MAIL_FROM: str = "noreply@example.com"
-    MAIL_PORT: int = 587
-    MAIL_SERVER: str = "smtp.example.com"
-    MAIL_STARTTLS: bool = True
-    MAIL_SSL_TLS: bool = False
-
     # 限流
     RATE_LIMIT_ENABLED: bool = True
-    RATE_LIMIT_IP_LIMIT: int = 1000     # IP 窗口内最大请求数
-    RATE_LIMIT_IP_WINDOW: int = 60      # IP 滑动窗口大小（秒）
+    RATE_LIMIT_IP_LIMIT: int = 1000  # IP 窗口内最大请求数
+    RATE_LIMIT_IP_WINDOW: int = 60  # IP 滑动窗口大小（秒）
 
     # CORS
     ALLOWED_ORIGINS: str = "http://localhost:5173,http://localhost:3000"

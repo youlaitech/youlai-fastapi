@@ -1,55 +1,59 @@
-"""Token 管理器 — JWT / Redis 双模式。"""
+"""Token 管理器 — JWT / Redis 双模式"""
 
+import asyncio
 import time
 import uuid
 from abc import ABC, abstractmethod
 from typing import Any
 
 import jwt
+import orjson
 from loguru import logger
 
-from app.config import settings
 from app.auth.schemas import AuthenticationToken, SysUserDetails
+from app.config import settings
+from app.redis import get_redis
 
 
 class TokenManager(ABC):
-    """Token 管理器抽象基类。"""
+    """Token 管理器抽象基类"""
 
     @abstractmethod
     async def generate_token(self, user: SysUserDetails) -> AuthenticationToken:
-        """签发令牌。"""
+        """签发令牌"""
         ...
 
     @abstractmethod
     async def parse_token(self, token: str) -> SysUserDetails | None:
-        """解析令牌返回用户详情。"""
+        """解析令牌返回用户详情"""
         ...
 
     @abstractmethod
     async def validate_token(self, token: str) -> bool:
-        """校验令牌有效性。"""
+        """校验令牌有效性"""
         ...
 
     @abstractmethod
     async def get_refresh_user_id(self, refresh_token: str) -> int | None:
-        """校验刷新令牌并返回用户 ID（Redis 模式同时消费该令牌）。"""
+        """校验刷新令牌并返回用户 ID（Redis 模式同时消费该令牌）"""
         ...
 
     @abstractmethod
     async def invalidate_token(self, token: str) -> None:
-        """使令牌失效。"""
+        """使令牌失效"""
         ...
 
     @abstractmethod
     async def invalidate_user_sessions(self, user_id: int) -> None:
-        """踢人 — 使指定用户所有令牌失效。"""
+        """踢人 — 使指定用户所有令牌失效"""
         ...
 
 
 # JWT 实现
 
+
 class JwtTokenManager(TokenManager):
-    """JWT Token 管理器。"""
+    """JWT Token 管理器"""
 
     def __init__(self, redis=None):
         self._redis = redis  # 存放 tokenVersion
@@ -81,7 +85,7 @@ class JwtTokenManager(TokenManager):
         )
 
     async def _get_token_version(self, user_id: int) -> str:
-        """从 Redis 获取用户 token 版本号（踢人时校验）。"""
+        """从 Redis 获取用户 token 版本号（踢人时校验）"""
         if self._redis is None:
             return "1"
         return await self._redis.get(f"token:version:{user_id}") or "1"
@@ -167,8 +171,9 @@ class JwtTokenManager(TokenManager):
 
 # Redis-Token 实现
 
+
 class RedisTokenManager(TokenManager):
-    """Redis Token 管理器。"""
+    """Redis Token 管理器"""
 
     def __init__(self, redis):
         self._redis = redis
@@ -186,14 +191,11 @@ class RedisTokenManager(TokenManager):
         # 集合过期时间比 access_token 多留 1 小时，使踢人遍历时 token 仍在此集合内
         await self._redis.expire(token_set_key, self._access_ttl + 3600)
 
+        await self._redis.setex(f"token:access:{access_token}", self._access_ttl, user.username)
+        await self._redis.setex(f"token:refresh:{refresh_token}", self._refresh_ttl, str(user.userId))
         await self._redis.setex(
-            f"token:access:{access_token}", self._access_ttl, user.username
-        )
-        await self._redis.setex(
-            f"token:refresh:{refresh_token}", self._refresh_ttl, str(user.userId)
-        )
-        await self._redis.setex(
-            f"token:user_info:{access_token}", self._access_ttl,
+            f"token:user_info:{access_token}",
+            self._access_ttl,
             (await self._encode(user_data)),
         )
         return AuthenticationToken(
@@ -238,34 +240,28 @@ class RedisTokenManager(TokenManager):
 
     @staticmethod
     async def _encode(data: dict) -> str:
-        import orjson
         return orjson.dumps(data).decode()
 
     @staticmethod
     async def _decode(raw: str) -> dict:
-        import orjson
         return orjson.loads(raw)
 
 
 # 工厂函数
-
-import asyncio
 
 _token_manager: TokenManager | None = None
 _token_manager_lock = asyncio.Lock()
 
 
 async def get_token_manager() -> TokenManager:
-    """获取 TokenManager 实例 — 根据 SESSION_TYPE 配置选择 JWT 或 Redis 实现。
+    """获取 TokenManager 实例 — 根据 SESSION_TYPE 配置选择 JWT 或 Redis 实现
 
-    使用 asyncio.Lock 防止首次并发请求时重复创建实例。
+    使用 asyncio.Lock 防止首次并发请求时重复创建实例
     """
     global _token_manager
     if _token_manager is None:
         async with _token_manager_lock:
             if _token_manager is None:
-                from app.redis import get_redis
-
                 redis_client = await get_redis()
                 if settings.SESSION_TYPE == "redis-token":
                     _token_manager = RedisTokenManager(redis_client)

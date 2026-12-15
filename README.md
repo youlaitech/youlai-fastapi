@@ -76,7 +76,7 @@
 
 1. 克隆项目：
    ```bash
-   git clone https://github.com/youlaitech/youlai-fastapi.git
+   git clone -b mysql https://github.com/youlaitech/youlai-fastapi.git
    ```
 
 2. 创建虚拟环境并安装依赖（依赖清单见 `pyproject.toml`）：
@@ -162,6 +162,7 @@ youlai-fastapi/
 | [youlai-boot (db-pg)](https://gitee.com/youlaiorg/youlai-boot/tree/db-pg) | youlai-boot | 分支 | PostgreSQL 数据库分支 | ✅️ |
 | [youlai-boot (multi-module)](https://gitee.com/youlaiorg/youlai-boot/tree/multi-module) | youlai-boot | 分支 | 多模块工程拆分 | ✅️ |
 | [youlai-nest (multi-tenant)](https://gitee.com/youlaiorg/youlai-nest/tree/multi-tenant) | youlai-nest | 分支 | 多租户 SaaS，租户隔离与租户配置 | ✅️ |
+| [youlai-fastapi (mysql)](https://gitee.com/youlaiorg/youlai-fastapi/tree/mysql) | youlai-fastapi | 分支 | MySQL 数据库分支 | ✅️ |
 | [youlai-boot (spring-boot-3)](https://gitee.com/youlaiorg/youlai-boot/tree/spring-boot-3) | youlai-boot | 分支 | Spring Boot 3 兼容分支 | ❌️ |
 
 ## 可选扩展

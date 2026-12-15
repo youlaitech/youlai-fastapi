@@ -1,4 +1,4 @@
-"""数据权限：根据用户角色 data_scope 拼接 SQL WHERE 条件。
+"""数据权限：根据用户角色 data_scope 拼接 SQL WHERE 条件
 
 data_scope 取值（sys_role.data_scope）：
     1 ALL           全部数据，不过滤
@@ -7,8 +7,8 @@ data_scope 取值（sys_role.data_scope）：
     4 OWN            本人
     5 CUSTOM_DEPT    自定义部门
 
-多角色取并集（OR），任一 ALL 则全量放行。
-无 dataScopes / 无生效条件时不过滤（不拒绝）。
+多角色取并集（OR），任一 ALL 则全量放行
+无 dataScopes / 无生效条件时不过滤（不拒绝）
 
 用法:
     from app.system.role.data_permission import apply_data_scope
@@ -23,34 +23,30 @@ from __future__ import annotations
 
 from sqlalchemy import ColumnElement, false, or_, select, text
 
-from app.constants import ROOT_ROLE_CODE
-from app.system.role.constants import DataScopeEnum
 from app.auth.schemas import SysUserDetails
+from app.constants import ROOT_ROLE_CODE
 from app.system.dept.models import SysDept
-
+from app.system.role.constants import DataScopeEnum
 
 # 跳过判断
 
+
 def _should_skip(user: SysUserDetails | None) -> bool:
-    """超管 / 未登录 / 角色含 ALL → 不附加过滤。"""
+    """超管 / 未登录 / 角色含 ALL → 不附加过滤"""
     if user is None or user.userId is None:
         return True
     if user.isRoot or ROOT_ROLE_CODE in (user.roles or set()):
         return True
-    if _has_all_data_scope(user):
-        return True
-    return False
+    return _has_all_data_scope(user)
 
 
 def _has_all_data_scope(user: SysUserDetails) -> bool:
-    """任一角色 dataScope == 1。"""
-    return any(
-        scope.get("dataScope") == DataScopeEnum.ALL
-        for scope in (user.dataScopes or [])
-    )
+    """任一角色 dataScope == 1"""
+    return any(scope.get("dataScope") == DataScopeEnum.ALL for scope in (user.dataScopes or []))
 
 
 # 单个角色条件
+
 
 def _build_role_expression(
     dept_col: ColumnElement | None,
@@ -58,7 +54,7 @@ def _build_role_expression(
     user: SysUserDetails,
     scope: dict,
 ) -> ColumnElement | None:
-    """按 data_scope 构建该角色的 WHERE 条件，无则返回 None。"""
+    """按 data_scope 构建该角色的 WHERE 条件，无则返回 None"""
     ds = scope.get("dataScope")
 
     if ds == DataScopeEnum.ALL:
@@ -73,9 +69,9 @@ def _build_role_expression(
         subquery = select(SysDept.id).where(
             or_(
                 SysDept.id == dept_id,
-                text(
-                    "CONCAT(',', COALESCE(tree_path, ''), ',') LIKE :dp_pattern"
-                ).bindparams(dp_pattern=f"%,{dept_id},%"),
+                text("CONCAT(',', COALESCE(tree_path, ''), ',') LIKE :dp_pattern").bindparams(
+                    dp_pattern=f"%,{dept_id},%"
+                ),
             )
         )
         return dept_col.in_(subquery)
@@ -104,12 +100,13 @@ def _build_role_expression(
 
 # 多角色并集
 
+
 def _build_union_expression(
     dept_col: ColumnElement | None,
     user_col: ColumnElement | None,
     user: SysUserDetails,
 ) -> ColumnElement | None:
-    """各角色条件 OR 连接；并集为空返回 None（不过滤）。"""
+    """各角色条件 OR 连接；并集为空返回 None（不过滤）"""
     scopes = user.dataScopes or []
     if not scopes:
         return None
@@ -124,15 +121,16 @@ def _build_union_expression(
 
 # 公共 API
 
+
 def build_data_scope_filters(
     user: SysUserDetails | None,
     dept_col: ColumnElement | None = None,
     user_col: ColumnElement | None = None,
 ) -> list[ColumnElement]:
-    """返回数据权限 WHERE 条件列表，可直接 `stmt.where(*filters)`。
+    """返回数据权限 WHERE 条件列表，可直接 `stmt.where(*filters)`
 
-    dept_col 为 None 时跳过部门过滤（DEPT / DEPT_AND_CHILD / CUSTOM_DEPT）。
-    user_col 为 None 时跳过本人过滤（OWN）。
+    dept_col 为 None 时跳过部门过滤（DEPT / DEPT_AND_CHILD / CUSTOM_DEPT）
+    user_col 为 None 时跳过本人过滤（OWN）
     """
     if _should_skip(user):
         return []
@@ -148,7 +146,7 @@ def apply_data_scope(
     dept_col: ColumnElement | None = None,
     user_col: ColumnElement | None = None,
 ):
-    """给 SELECT 语句附加数据权限 WHERE 条件。超管或 ALL 数据范围时不附加过滤。"""
+    """给 SELECT 语句附加数据权限 WHERE 条件，超管或 ALL 数据范围时不附加过滤"""
     filters = build_data_scope_filters(user, dept_col, user_col)
     if filters:
         stmt = stmt.where(*filters)

@@ -1,30 +1,36 @@
-"""用户管理路由。
+"""用户管理路由
 
 固定路径（/me /profile /options /password /mobile /email /template /export /import /status）
-须在 /{user_id} 之前注册。
+须在 /{user_id} 之前注册
 """
 
 import asyncio
 import io
 
-from fastapi import APIRouter, Depends, Query, Request, UploadFile, File
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from openpyxl import Workbook, load_workbook
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import StreamingResponse
 
+from app.auth.schemas import SysUserDetails
 from app.database import get_db
 from app.dependencies import get_current_user, require_perm
-from app.auth.schemas import SysUserDetails
 from app.response import Result
+from app.system.log.constants import ActionTypeEnum, LogModuleEnum
+from app.system.log.operation_log import operation_log
 from app.system.user.schemas import (
-    EmailUpdateForm, ExcelResultVO, MobileUpdateForm, PasswordResetForm,
+    EmailUpdateForm,
+    ExcelResultVO,
+    MobileUpdateForm,
+    PasswordResetForm,
     PasswordUpdateForm,
-    PasswordVerifyForm, UserCreate, UserProfileForm, UserQuery,
+    PasswordVerifyForm,
+    UserCreate,
+    UserProfileForm,
+    UserQuery,
     UserUpdate,
 )
 from app.system.user.service import UserService
-from app.system.log.operation_log import operation_log
-from app.system.log.constants import ActionTypeEnum, LogModuleEnum
 
 router = APIRouter(prefix="/api/v1/users", tags=["用户管理"])
 
@@ -36,10 +42,22 @@ async def get_user_page(
     keywords: str | None = Query(default=None),
     deptId: int | None = Query(default=None),
     status: int | None = Query(default=None),
+    roleIds: list[int] | None = Query(default=None),
+    createTime: list[str] | None = Query(default=None),
+    sort: list[str] | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
     user: SysUserDetails = Depends(get_current_user),
 ):
-    query = UserQuery(pageNum=pageNum, pageSize=pageSize, keywords=keywords, deptId=deptId, status=status)
+    query = UserQuery(
+        pageNum=pageNum,
+        pageSize=pageSize,
+        keywords=keywords,
+        deptId=deptId,
+        status=status,
+        roleIds=roleIds,
+        createTime=createTime,
+        sort=sort,
+    )
     return Result(data=await UserService(db).get_page(query, user))
 
 
@@ -49,6 +67,7 @@ async def get_current_user_info(
     db: AsyncSession = Depends(get_db),
 ):
     from app.auth.service import AuthService
+
     return Result(data=await AuthService(db).get_user_info(user.userId))
 
 
@@ -79,13 +98,17 @@ async def change_current_user_password(
     user: SysUserDetails = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await UserService(db).change_password(user.userId, form.oldPassword, form.newPassword)
+    await UserService(db).change_password(user.userId, form.oldPassword, form.newPassword, form.confirmPassword)
     return Result(data=None)
 
 
 @router.post("/mobile/code", summary="发送手机号验证码")
-async def send_mobile_code(mobile: str, user: SysUserDetails = Depends(get_current_user)):
-    # TODO: 接入真实短信服务
+async def send_mobile_code(
+    mobile: str,
+    user: SysUserDetails = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await UserService(db).send_mobile_code(user.userId, mobile)
     return Result(data=None)
 
 
@@ -95,7 +118,7 @@ async def bind_or_change_mobile(
     user: SysUserDetails = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await UserService(db).bind_or_change_mobile(user.userId, form.mobile, form.smsCode)
+    await UserService(db).bind_or_change_mobile(user.userId, form.mobile, form.code, form.password)
     return Result(data=None)
 
 
@@ -110,8 +133,12 @@ async def unbind_mobile(
 
 
 @router.post("/email/code", summary="发送邮箱验证码")
-async def send_email_code(email: str, user: SysUserDetails = Depends(get_current_user)):
-    # TODO: 接入真实邮件服务
+async def send_email_code(
+    email: str,
+    user: SysUserDetails = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await UserService(db).send_email_code(user.userId, email)
     return Result(data=None)
 
 
@@ -121,7 +148,7 @@ async def bind_or_change_email(
     user: SysUserDetails = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await UserService(db).bind_or_change_email(user.userId, form.email, form.smsCode)
+    await UserService(db).bind_or_change_email(user.userId, form.email, form.code, form.password)
     return Result(data=None)
 
 
@@ -167,13 +194,28 @@ async def download_template():
 @operation_log(module=LogModuleEnum.USER, action_type=ActionTypeEnum.EXPORT, title="导出用户")
 async def export_users(
     request: Request,
+    pageNum: int = Query(default=1, ge=1),
+    pageSize: int = Query(default=10, ge=1, le=100),
     keywords: str | None = Query(default=None),
     deptId: int | None = Query(default=None),
     status: int | None = Query(default=None),
+    roleIds: list[int] | None = Query(default=None),
+    createTime: list[str] | None = Query(default=None),
+    sort: list[str] | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
     user: SysUserDetails = Depends(get_current_user),
 ):
-    data = await UserService(db).export_users(UserQuery(keywords=keywords, deptId=deptId, status=status), user)
+    query = UserQuery(
+        pageNum=pageNum,
+        pageSize=pageSize,
+        keywords=keywords,
+        deptId=deptId,
+        status=status,
+        roleIds=roleIds,
+        createTime=createTime,
+        sort=sort,
+    )
+    data = await UserService(db).export_users(query, user)
     loop = asyncio.get_running_loop()
 
     def _build():
@@ -228,6 +270,7 @@ async def import_users(
 
 # 路径参数端点（最后注册）
 
+
 @router.post("", summary="创建用户", dependencies=[Depends(require_perm("sys:user:create"))])
 async def create_user(
     form: UserCreate,
@@ -235,11 +278,6 @@ async def create_user(
     user: SysUserDetails = Depends(get_current_user),
 ):
     return Result(data=await UserService(db).create(form, user.userId))
-
-
-@router.get("/{user_id}", summary="用户详情")
-async def get_user(user_id: int, db: AsyncSession = Depends(get_db)):
-    return Result(data=await UserService(db).get_by_id(user_id))
 
 
 @router.get("/{user_id}/form", summary="用户表单数据", dependencies=[Depends(require_perm("sys:user:update"))])
@@ -277,7 +315,11 @@ async def update_user_status(
     return Result(data=None)
 
 
-@router.put("/{user_id}/password/reset", summary="重置指定用户密码", dependencies=[Depends(require_perm("sys:user:reset-password"))])
+@router.put(
+    "/{user_id}/password/reset",
+    summary="重置指定用户密码",
+    dependencies=[Depends(require_perm("sys:user:reset-password"))],
+)
 @operation_log(module=LogModuleEnum.USER, action_type=ActionTypeEnum.RESET_PASSWORD, title="重置用户密码")
 async def reset_user_password(
     request: Request,

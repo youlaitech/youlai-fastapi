@@ -1,4 +1,5 @@
-"""动态表单路由（表单定义 12 个 + 数据 4 个 + 公开 2 个）。"""
+"""动态表单路由（表单定义 12 个 + 数据 4 个 + 公开 2 个）"""
+
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -7,7 +8,11 @@ from app.database import get_db
 from app.dependencies import get_current_user, require_perm
 from app.response import Result
 from app.system.form.schemas import (
-    FormAiGenerateForm, FormDataSubmit, FormDefinitionCreate, FormDefinitionUpdate, FormMenuSave,
+    FormAiGenerateForm,
+    FormDataSubmit,
+    FormDefinitionCreate,
+    FormDefinitionUpdate,
+    FormMenuSave,
 )
 from app.system.form.service import FormService
 from app.system.log.constants import ActionTypeEnum, LogModuleEnum
@@ -16,7 +21,8 @@ from app.system.log.operation_log import operation_log
 router = APIRouter(prefix="/api/v1/forms", tags=["动态表单"])
 
 
-# ── 表单定义 ──────────────────────────────────────────────────
+# 表单定义
+
 
 @router.get("", summary="表单分页列表", dependencies=[Depends(require_perm("form:definition:list"))])
 async def get_form_page(
@@ -48,13 +54,13 @@ async def get_form_options(db: AsyncSession = Depends(get_db)):
     return Result(data=await FormService(db).get_workflow_options())
 
 
-@router.post("/ai-generate", summary="AI 生成表单规则",
-             dependencies=[Depends(require_perm("form:definition:create"))])
+@router.post("/ai-generate", summary="AI 生成表单规则", dependencies=[Depends(require_perm("form:definition:create"))])
 async def ai_generate_form(form: FormAiGenerateForm, db: AsyncSession = Depends(get_db)):
     return Result(data=await FormService(db).ai_generate_rule(form.description))
 
 
-# ── 公开表单（匿名，不加鉴权依赖）──────────────────────────────
+# 公开表单（匿名，不加鉴权依赖）
+
 
 @router.get("/public/{form_key}/render", summary="公开表单渲染规则")
 async def public_render(form_key: str, db: AsyncSession = Depends(get_db)):
@@ -73,10 +79,10 @@ async def public_submit(
     return Result(data=None)
 
 
-# ── 表单定义（id 段）───────────────────────────────────────────
+# 表单定义（id 段）
 
-@router.get("/{form_id}/form", summary="表单设计数据",
-            dependencies=[Depends(require_perm("form:definition:list"))])
+
+@router.get("/{form_id}/form", summary="表单设计数据", dependencies=[Depends(require_perm("form:definition:list"))])
 async def get_form_detail(form_id: int, db: AsyncSession = Depends(get_db)):
     return Result(data=await FormService(db).get_form(form_id))
 
@@ -106,8 +112,7 @@ async def delete_form(
     return Result(data=None)
 
 
-@router.put("/{form_id}/publish", summary="发布表单",
-            dependencies=[Depends(require_perm("form:definition:update"))])
+@router.put("/{form_id}/publish", summary="发布表单", dependencies=[Depends(require_perm("form:definition:update"))])
 @operation_log(module=LogModuleEnum.FORM, action_type=ActionTypeEnum.UPDATE, title="发布表单")
 async def publish_form(
     form_id: int,
@@ -119,8 +124,7 @@ async def publish_form(
     return Result(data=None)
 
 
-@router.put("/{form_id}/disable", summary="停用表单",
-            dependencies=[Depends(require_perm("form:definition:update"))])
+@router.put("/{form_id}/disable", summary="停用表单", dependencies=[Depends(require_perm("form:definition:update"))])
 @operation_log(module=LogModuleEnum.FORM, action_type=ActionTypeEnum.UPDATE, title="停用表单")
 async def disable_form(
     form_id: int,
@@ -132,14 +136,14 @@ async def disable_form(
     return Result(data=None)
 
 
-@router.get("/{form_id}/menu", summary="表单访问菜单回显",
-            dependencies=[Depends(require_perm("form:definition:list"))])
+@router.get("/{form_id}/menu", summary="表单访问菜单回显", dependencies=[Depends(require_perm("form:definition:list"))])
 async def get_form_menu(form_id: int, db: AsyncSession = Depends(get_db)):
     return Result(data=await FormService(db).get_menu(form_id))
 
 
-@router.post("/{form_id}/menu", summary="生成表单访问菜单",
-             dependencies=[Depends(require_perm("form:definition:update"))])
+@router.post(
+    "/{form_id}/menu", summary="生成表单访问菜单", dependencies=[Depends(require_perm("form:definition:update"))]
+)
 @operation_log(module=LogModuleEnum.FORM, action_type=ActionTypeEnum.INSERT, title="生成表单菜单")
 async def save_form_menu(
     form_id: int,
@@ -152,16 +156,15 @@ async def save_form_menu(
     return Result(data=None)
 
 
-# ── 渲染与表单数据 ────────────────────────────────────────────
+# 渲染与表单数据
 
-@router.get("/{form_key}/render", summary="表单渲染规则",
-            dependencies=[Depends(require_perm("form:definition:list"))])
+
+@router.get("/{form_key}/render", summary="表单渲染规则", dependencies=[Depends(require_perm("form:definition:list"))])
 async def render_form(form_key: str, db: AsyncSession = Depends(get_db)):
     return Result(data=await FormService(db).render(form_key))
 
 
-@router.get("/{form_key}/data", summary="表单数据分页",
-            dependencies=[Depends(require_perm("form:data:list"))])
+@router.get("/{form_key}/data", summary="表单数据分页", dependencies=[Depends(require_perm("form:data:list"))])
 async def get_form_data_page(
     form_key: str,
     pageNum: int = Query(default=1, ge=1),
@@ -184,14 +187,16 @@ async def submit_form_data(
     return Result(data=None)
 
 
-@router.get("/{form_key}/data/{data_id}", summary="表单数据详情",
-            dependencies=[Depends(require_perm("form:data:list"))])
+@router.get(
+    "/{form_key}/data/{data_id}", summary="表单数据详情", dependencies=[Depends(require_perm("form:data:list"))]
+)
 async def get_form_data_detail(form_key: str, data_id: int, db: AsyncSession = Depends(get_db)):
     return Result(data=await FormService(db).get_data_detail(data_id))
 
 
-@router.delete("/{form_key}/data/{ids}", summary="删除表单数据",
-               dependencies=[Depends(require_perm("form:data:delete"))])
+@router.delete(
+    "/{form_key}/data/{ids}", summary="删除表单数据", dependencies=[Depends(require_perm("form:data:delete"))]
+)
 @operation_log(module=LogModuleEnum.FORM, action_type=ActionTypeEnum.DELETE, title="删除表单数据")
 async def delete_form_data(
     form_key: str,
