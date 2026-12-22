@@ -467,7 +467,7 @@ class FormService:
             menu.name = form.menuName.strip()
             menu.route_name = route_name
             menu.route_path = obj.form_key
-            menu.component = "extensions/dynamic-form/render"
+            menu.component = "form/render"
             menu.params = {"formKey": obj.form_key}
             menu.tree_path = tree_path
             menu.update_time = datetime.now()
@@ -479,7 +479,7 @@ class FormService:
                 type="M",
                 route_name=route_name,
                 route_path=obj.form_key,
-                component="extensions/dynamic-form/render",
+                component="form/render",
                 params={"formKey": obj.form_key},
                 visible=1,
                 sort=1,
