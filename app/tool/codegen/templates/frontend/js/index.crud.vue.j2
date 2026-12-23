@@ -78,7 +78,7 @@ const tableConfig = {
   fetchData: [[ entity_name ]]API.getPage,
   deleteByIds: [[ entity_name ]]API.deleteByIds,
   toolbarActions: ["create", "delete"],
-  tableTools: ["refresh", "columns", "search"],
+  tableTools: ["refresh", "search"],
   columns: [
     { type: "selection", width: 50 },
 {% for c in columns %}{% if c.is_show_in_list %}    { prop: "[[ c.field_name ]]", label: "[[ c.field_comment ]]", minWidth: 120 },
